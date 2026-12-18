@@ -145,28 +145,28 @@ For Raspberry Pi, you can multiply the frequency by pixels, [read more](https://
 
 3) You can replace the EDID yourself
 
+
+```
+sudo mkdir -p /lib/firmware/edid
+
+sudo wget -O /lib/firmware/edid/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid \
+https://raw.githubusercontent.com/niz93/Open-TV-COMAND/main/EDID/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid
+```
   
-`sudo mkdir -p /lib/firmware/edid`
 
-`cd /lib/firmware/edid`
-
-`sudo wget https://github.com/niz93/Open-TV-COMAND/raw/refs/heads/main/EDID/Mercedes_COMAND2_LQ5AW136_320_230p_60Hz.bin`
-
-`sudo wget https://github.com/niz93/Open-TV-COMAND/raw/refs/heads/main/EDID/Mercedes_COMAND2_LQ5AW136_640_460i_30Hz.bin`
 
 `sudo nano /boot/firmware/cmdline.txt`
   
 
 insert in end string:
+`drm.edid_firmware=HDMI-A-1:edid/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid,HDMI-A-2:edid/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid`
 
   
-
-`drm.edid_firmware=HDMI-A-1:edid/Mercedes_COMAND2_LQ5AW136_320_230p_60Hz.bin,HDMI-A-2:edid/Mercedes_COMAND2_LQ5AW136_640_460i_60Hz.bin`
-
-  
-
-save, reboot
-
+```
+sudo update-initramfs -u -k all
+sync
+sudo reboot
+```
   
   
 
