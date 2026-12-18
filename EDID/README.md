@@ -2,13 +2,19 @@
 
   
 
-It is perfectly adjusted pics for the COMAND 2 display for use via RGBs TV input
+It is perfectly pixel by pixel adjusted pics for the COMAND 2 display for use via RGBs TV input 
 
 
 <p align="center">
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/CP_on_COMAND.jpg" alt="CP on COMAND" width="70%" />
 </p>
 
+  
+  <p align="center">
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/CP_on_COMAND.jpg" alt="CP on COMAND" width="70%" />
+</p>
+  
+  
   
 
 ## Why 230p and 460i
@@ -159,7 +165,9 @@ save, reboot
 | `Mercedes_COMAND2_LQ5AW136_320_230p_60Hz.bin` | Mercedes COMAND 2, Sharp LQ5AW136 | 320x230p 60Hz @ 6.30 MHz | 4x to 25.2 MHz |
 | `Mercedes_COMAND2_LQ5AW136_640_460i_30Hz.bin` | Mercedes COMAND 2, Sharp LQ5AW136 | 640x460i 30Hz @ 12.71 MHz| 2x to 25.42 MHz |
 
-|Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid|
+
+`Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid`
+
 |Detailed mode	 	|#1 318×230p|#2 320×234p|#3 636×460i|#4 640×468i|
 |Field of view		|frame		|full 		|frame		|full		|
 |----------------	|--------	|--------	|--------	|--------	|
@@ -183,4 +191,30 @@ save, reboot
 
 This display has issues with low tones; its sensitivity is too low, reaching up to 40%, which leads to significant color distortions. Simple gamma correction does not solve the problem: restoring low tones results in distortions of medium and high tones.
 Using Spyder4, I synthesized an ICC profile to correct the hues and inter‑dependencies of RGB.
-| `Mercedes_COMAND2_LQ5AW136.icc` |
+
+
+Sharp LQ5AW136 _Digital correction and display response
+  <p align="center">
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/Sharp%20LQ5AW136%20_Digital%20correction%20and%20display%20response.png" alt="Sharp LQ5AW136 _Digital correction and display response" width="70%" />
+</p>
+
+`Mercedes_COMAND2_LQ5AW136.icc` 
+
+
+without correction
+  <p align="center">
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/without%20ICC.jpeg" alt="without correction" width="70%" />
+</p>
+
+with correction
+  <p align="center">
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/with%20ICC.jpeg" alt="with correction" width="70%" />
+</p>
+
+##  Color gamut vs sRGB
+
+The graph is based on actual Spyder4 measurements without compensation. The measured coverage is 54.8% sRGB in the CIE 1931 xy space, without subtracting the black level.
+
+ <p align="center">
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/Sharp%20LQ5AW136%20%20Color%20gamut%20vs%20sRGB.png" alt="Color gamut vs sRGB" width="70%" />
+</p>
