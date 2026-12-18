@@ -17,7 +17,8 @@ It is perfectly adjusted pics for the COMAND 2 display for use via RGBs TV input
 
 The LQ5AW136 has a native 320x234 resolution, but in COMAND 2 frame it cuts the visible vertical resolution by ~4 pixels, so only 230 pixels are used.
 
-  
+But if you’re not satisfied with the embedded image, use full 234p/468i.
+
 
 The original TV tuner uses 460 interlaced resolution, but this causes flickering, so it is preferable to use 230 progressive resolution.
 
@@ -155,5 +156,31 @@ save, reboot
 
 | File | Display | Native timing | On the wire (with path) |
 |------|---------|---------------|-------------|
-| `Mercedes_COMAND2_LQ5AW136_320_230p_60Hz.bin` | Mercedes COMAND 2, Sharp LQ5AW136 400x234 | 320x230p 60Hz @ 6.30 MHz | 4x to 25.2 MHz |
-| `Mercedes_COMAND2_LQ5AW136_640_460i_30Hz.bin` | Mercedes COMAND 2, Sharp LQ5AW136 400x234 | 640x460i 30Hz @ 12.71 MHz | 2x to 25.42 MHz |
+| `Mercedes_COMAND2_LQ5AW136_320_230p_60Hz.bin` | Mercedes COMAND 2, Sharp LQ5AW136 | 320x230p 60Hz @ 6.30 MHz | 4x to 25.2 MHz |
+| `Mercedes_COMAND2_LQ5AW136_640_460i_30Hz.bin` | Mercedes COMAND 2, Sharp LQ5AW136 | 640x460i 30Hz @ 12.71 MHz| 2x to 25.42 MHz |
+
+|Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid|
+|Detailed mode	 	|#1 318×230p|#2 320×234p|#3 636×460i|#4 640×468i|
+|Field of view		|frame		|full 		|frame		|full		|
+|----------------	|--------	|--------	|--------	|--------	|
+|Pixel Clock, MHz	|6,10	 	|6,10	   	|12,20	   	|12,20		|
+|Hactive		 	|318	 	|320	  	|636	   	|640		|
+|HFP			 	|10		 	|9	  		|20	   		|18			|
+|HSync			 	|29		 	|29	  		|58	   		|58			|
+|HBP			 	|43		 	|42	  		|86	   		|84			|
+|Htotal			 	|400	 	|400	  	|800	   	|800		|
+|Vactive		 	|230	 	|234	  	|460	   	|468		|
+|VFP			 	|6			|4		  	|12	   		|8			|
+|VSync			 	|1	 	 	|1		  	|2	   		|2			|
+|VBP			 	|21		 	|19	  		|43	   		|39			|
+|Vtotal			 	|258	 	|258	  	|517	   	|517		|
+|HSync, Hz		 	|15250	 	|15250	  	|15250   	|15250		|
+|Frame frequency, Hz|59,1085 	|59,1085 	|29,4971 	|29,4971	|
+|Field frequency, Hz|—		 	|—		 	|58,9942	|58,9942	|
+|Polarity H/V		|−/−	 	|−/−	  	|−/−	   	|−/−		|
+
+## Color correction
+
+This display has issues with low tones; its sensitivity is too low, reaching up to 40%, which leads to significant color distortions. Simple gamma correction does not solve the problem: restoring low tones results in distortions of medium and high tones.
+Using Spyder4, I synthesized an ICC profile to correct the hues and inter‑dependencies of RGB.
+| `Mercedes_COMAND2_LQ5AW136.icc` |
