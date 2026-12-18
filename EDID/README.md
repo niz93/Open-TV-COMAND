@@ -53,7 +53,7 @@ However, the 230p uses too low a pixel clock and not all video adapters can work
 
   
 
-## H-V to S synk
+## HSync/VSync to Composite Sync
 
   
 
@@ -78,7 +78,7 @@ You need:
 
 0) HDMI-VGA adapters
 
-1) VGA D-SUB 15HDP Famale connector (DS1035-15F)
+1) VGA D-SUB 15HDP Female connector (DS1035-15F)
 
 2) D-SUB 9P housing (DS1047-09-M2L-N)
 
@@ -122,7 +122,7 @@ on some adapters it is possible to work without additional manipulations with th
   
   
 
-## Path for vc4 KMS Raspberry Pi
+## 	Patch for Raspberry Pi VC4 KMS
 
   
 
@@ -189,7 +189,7 @@ save, reboot
 
 |Detailed mode	 	|#1 318×230p|#2 320×234p|#3 636×460i|#4 640×468i|
 |----------------	|--------	|--------	|--------	|--------	|
-|Field of view		|frame		|full 		|frame		|full		|
+|Visible image area	|frame		|full 		|frame		|full		|
 |Pixel Clock, MHz	|6,10	 	|6,10	   	|12,20	   	|12,20		|
 |Hactive		 	|318	 	|320	  	|636	   	|640		|
 |HFP			 	|10		 	|9	  		|20	   		|18			|
@@ -209,7 +209,7 @@ save, reboot
 ## Color correction
 
 This display has issues with low tones; its sensitivity is too low, reaching up to 40%, which leads to significant color distortions. Simple gamma correction does not solve the problem: restoring low tones results in distortions of medium and high tones.
-Using Spyder4, I synthesized an ICC profile to correct the hues and inter‑dependencies of RGB.
+Using Spyder4, I synthesized an ICC profile to correct the hues and inter‑dependencies of RGB. All luminance values are black-level-subtracted and normalized to the measured white level.
 
 
 The main problem with the display is:
@@ -221,6 +221,30 @@ Sharp LQ5AW136 _Digital correction and display response
   <p align="center">
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/Sharp%20LQ5AW136%20_Digital%20correction%20and%20display%20response.png" alt="Sharp LQ5AW136 _Digital correction and display response" width="70%" />
 </p>
+
+
+Oscilloscope measurements of the HDMI-to-VGA adapter showed a nearly linear RGB output response during stable measurements. No significant clipping of low RGB levels was observed. The substantial loss of shadow detail is therefore most likely attributable to the downstream COMAND display electronics and LCD response rather than to the tested adapter.
+
+
+### ICC profile implementation
+
+The supplied ICC profile is an RGB-to-RGB ICC v4
+DeviceLink profile using a 33×33×33 3D color lookup
+table (CLUT).
+
+It transforms sRGB-encoded input values into corrected
+native RGB values for the COMAND display while
+preserving the original black and white endpoints.
+
+The profile must be applied explicitly by a compatible
+rendering pipeline or color management engine.
+
+It is not a conventional monitor characterization
+profile.
+
+When using the ICC profile, any additional EDID-based
+transfer curve compensation must be disabled to avoid
+double correction.
 
 `Mercedes_COMAND2_LQ5AW136.icc` 
 
@@ -269,7 +293,6 @@ ICC efficiency:
 ICC is particularly beneficial for mixed interface colors, where a single general brightness curve is insufficient.
 
 
-
 ##  Color gamut vs sRGB
 
 The graph is based on actual Spyder4 measurements without compensation. The measured coverage is 54.8% sRGB in the CIE 1931 xy space, without subtracting the black level.
@@ -278,9 +301,11 @@ The graph is based on actual Spyder4 measurements without compensation. The meas
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/Sharp%20LQ5AW136%20%20Color%20gamut%20vs%20sRGB.png" alt="Color gamut vs sRGB" width="70%" />
 </p>
 
-This is a rather narrow field of view, even for a standard SDR display.
+This is a rather narrow color gamut, even for a standard SDR display.
 
-## Coordinates of primary colors
+Color correction improves color accuracy within the physical limitations of the display but does not expand its native color gamut or contrast ratio.
+
+## Primary color and white point chromaticities
 
 
 |Color|	Sharp x|Sharp y|sRGB x|sRGB y|
