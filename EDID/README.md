@@ -11,28 +11,28 @@ It is perfectly pixel by pixel adjusted pics for the COMAND 2 display for use vi
 
   
   <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%201.jpg" width="40%" />
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%201.jpg" width="70%" />
 </p>
     <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%202.jpg" width="40%" />
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%202.jpg" width="70%" />
 </p>
  <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%203.jpg" width="40%" />
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%203.jpg" width="70%" />
 </p>
 <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%204.jpg" width="40%" />
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%204.jpg" width="70%" />
 </p>
 <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%205.jpg" width="40%" />
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%205.jpg" width="70%" />
 </p>
 <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%206.jpg" width="40%" />
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%206.jpg" width="70%" />
 </p>
 <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%207.jpg" width="40%" />
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%207.jpg" width="70%" />
 </p>
 <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%208.jpg" width="40%" />
+  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/EDID%20test%208.jpg" width="70%" />
 </p>
 
 
