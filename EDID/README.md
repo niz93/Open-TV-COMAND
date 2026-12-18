@@ -212,6 +212,11 @@ This display has issues with low tones; its sensitivity is too low, reaching up 
 Using Spyder4, I synthesized an ICC profile to correct the hues and inter‑dependencies of RGB.
 
 
+The main problem with the display is:
+A significant loss of brightness in the dark shades area has been confirmed.
+Without correction, the display reproduces dark areas of the image significantly darker than the sRGB specification allows.
+
+
 Sharp LQ5AW136 _Digital correction and display response
   <p align="center">
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/Sharp%20LQ5AW136%20_Digital%20correction%20and%20display%20response.png" alt="Sharp LQ5AW136 _Digital correction and display response" width="70%" />
@@ -219,6 +224,32 @@ Sharp LQ5AW136 _Digital correction and display response
 
 `Mercedes_COMAND2_LQ5AW136.icc` 
 
+|RGB|	Standard sRGB|	Without correction|	With correction ICC |
+|-----|--------|--------|--------|
+|8|		0,243%|	0,034%|		0,251%|
+|16|	0,518%|	0,074%|		0,510%|
+|24|	0,913%|	0,135%|		0,920%|
+|32|	1,444%|	0,207%|		1,422%|
+|48|	2,956%|	0,457%|		2,949%|
+|64|	5,127%|	1,013%|		5,154%|
+|128|	21,586%|17,916%|		21,420%|
+
+Dark RGB shades 8–32 without compensation are approximately seven times darker than necessary.
+This is precisely what explains the poor visibility of the map’s details, dark backgrounds, and interface elements.
+
+
+Examples of grayscale conversion:
+
+|Original RGB|	RGB after ICC|
+|-----|--------|
+|0|	0|
+|1|	4|
+|4|18|
+|8|36|
+|16|50|
+|24|62|
+|32|71|
+|255|255|
 
 without correction
   <p align="center">
@@ -230,6 +261,15 @@ with correction
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/with%20ICC.jpeg" alt="with correction" width="70%" />
 </p>
 
+ICC efficiency:
+- The average color error decreased by 63.4% compared to the image without compensation.
+- The brightness error for dark shades decreased approximately 48.5 times compared to the original state.
+- Improvement compared to the absence of compensation was achieved for 125 out of 130 colors.
+
+ICC is particularly beneficial for mixed interface colors, where a single general brightness curve is insufficient.
+
+
+
 ##  Color gamut vs sRGB
 
 The graph is based on actual Spyder4 measurements without compensation. The measured coverage is 54.8% sRGB in the CIE 1931 xy space, without subtracting the black level.
@@ -237,3 +277,25 @@ The graph is based on actual Spyder4 measurements without compensation. The meas
  <p align="center">
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/Sharp%20LQ5AW136%20%20Color%20gamut%20vs%20sRGB.png" alt="Color gamut vs sRGB" width="70%" />
 </p>
+
+This is a rather narrow field of view, even for a standard SDR display.
+
+## Coordinates of primary colors
+
+
+|Color|	Sharp x|Sharp y|sRGB x|sRGB y|
+|-----|--------|--------|--------|--------|
+|🔴 Red|	0.5439|	0.3359|	0.6400|	0.3300|
+|🟢 Green|	0.3036|	0.5372|	0.3000|	0.6000|
+|🔵 Blue| 0.1516| 0.1381| 0.1500| 0.0600|
+|⚪ White| 0.3018| 0.3370| 0.3127| 0.3290|
+
+
+Most noticeable flaws:
+
+- Red — insufficiently saturated, shifted towards orange.
+- Green — insufficiently saturated.
+- Blue — significantly shifted towards cyan.
+- White is slightly colder than the reference D65.
+
+The contrast ratio under the studied conditions is approximately 77:1.
