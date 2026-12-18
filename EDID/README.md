@@ -57,7 +57,7 @@ However, the 230p uses too low a pixel clock and not all video adapters can work
 
   
 
-Use **ONLY** "AND" logic for mixing H and V synk
+Use **ONLY** "AND" logic for mixing HSync and VSync
 
   
 
@@ -109,13 +109,13 @@ on some adapters it is possible to work without additional manipulations with th
 
   
 
-1) AG6200 - works well 230p and 460i without path
+1) AG6200 - works well 230p and 460i without the patch
 
-2) MS9291/MS9292 - works only with path
+2) MS9291/MS9292 - works only with the patch
 
-3) MX9291/MX9292 - works well 230p and 460i without path
+3) MX9291/MX9292 - works well 230p and 460i without the patch
 
-4) ICNM7301 - - works only with path
+4) ICNM7301 - - works only with the patch
 
 5) ... if you know the adapters that are working and not working with the patch, write to me.
 
@@ -208,7 +208,7 @@ sudo reboot
 
 ## Color correction
 
-This display has issues with low tones; its sensitivity is too low, reaching up to 40%, which leads to significant color distortions. Simple gamma correction does not solve the problem: restoring low tones results in distortions of medium and high tones.
+This display has issues with low tones, which leads to significant color distortions. Simple gamma correction does not solve the problem: restoring low tones results in distortions of medium and high tones.
 Using Spyder4, I synthesized an ICC profile to correct the hues and inter‑dependencies of RGB. All luminance values are black-level-subtracted and normalized to the measured white level.
 
 
@@ -288,9 +288,19 @@ with correction
 ICC efficiency:
 - The average color error decreased by 63.4% compared to the image without compensation.
 - The brightness error for dark shades decreased approximately 48.5 times compared to the original state.
-- Improvement compared to the absence of compensation was achieved for 125 out of 130 colors.
+- Improvement compared to the absence of compensation was achieved for 125 out of 130 test patches.
 
 ICC is particularly beneficial for mixed interface colors, where a single general brightness curve is insufficient.
+
+
+The calibration dataset contains 2,059 measurements,
+including 1,717 unique RGB test patches.
+
+The correction was independently validated using
+450 additional physical measurements.
+
+The ICC profile was developed for the tested COMAND
+display in dark conditions with Full Range RGB input.
 
 
 ##  Color gamut vs sRGB
