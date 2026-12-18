@@ -188,8 +188,8 @@ save, reboot
 `Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid`
 
 |Detailed mode	 	|#1 318×230p|#2 320×234p|#3 636×460i|#4 640×468i|
-|Field of view		|frame		|full 		|frame		|full		|
 |----------------	|--------	|--------	|--------	|--------	|
+|Field of view		|frame		|full 		|frame		|full		|
 |Pixel Clock, MHz	|6,10	 	|6,10	   	|12,20	   	|12,20		|
 |Hactive		 	|318	 	|320	  	|636	   	|640		|
 |HFP			 	|10		 	|9	  		|20	   		|18			|
