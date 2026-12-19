@@ -2,7 +2,7 @@
 
   
 
-It is perfectly pixel by pixel adjusted pics for the COMAND 2 display for use via RGBs TV input 
+These EDID profiles provide pixel-accurate video timings for the COMAND 2 display via its RGBS TV input. 
 
 
 <p align="center">
@@ -36,16 +36,16 @@ It is perfectly pixel by pixel adjusted pics for the COMAND 2 display for use vi
 </p>
 
 
-## Why 230p and 460i
+## Why use 230p or 460i?
 
   
 
-The LQ5AW136 has a native 320x234 resolution, but in COMAND 2 frame it cuts the visible vertical resolution by ~4 pixels, so only 230 pixels are used.
+The LQ5AW136 has a native resolution of 320×234 pixels. The COMAND bezel obscures approximately one pixel on each horizontal edge and two pixels on each vertical edge, resulting in a visible image area of 318×230 pixels.
 
-But if you’re not satisfied with the embedded image, use full 234p/468i.
+For the full active display area, use the 234p or 468i modes.
 
 
-The original TV tuner uses 460 interlaced resolution, but this causes flickering, so it is preferable to use 230 progressive resolution.
+The original TV tuner uses a 460-line interlaced video signal. However, interlacing can cause flickering, so the 230p progressive mode is preferable.
 
   
 
@@ -57,15 +57,15 @@ However, the 230p uses too low a pixel clock and not all video adapters can work
 
   
 
-Use **ONLY** "AND" logic for mixing HSync and VSync
+Use **ONLY** "AND" logic to combine HSync and VSync into composite sync (CSync).
 
   
 
-Another mix method will cause offset images on the display, they work, but you will need to adjust the image yourself.
+Other sync-combining methods may work, but they can cause image positioning issues that require manual timing adjustments.
 
   
 
-VGA - COMAND scheme:
+VGA-to-COMAND wiring diagram:
 
   <p align="center">
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/hv-s.jpg" alt="VGA - COMAND scheme" width="70%" />
@@ -93,7 +93,7 @@ You need:
   
   
 
-## Nuances of choice HDMI-VGA adapters
+## HDMI-to-VGA adapter compatibility
 
   
 
@@ -131,7 +131,7 @@ For Raspberry Pi, you can multiply the frequency by pixels, [read more](https://
   
   
 
-## Change EDID
+## 	How to override the EDID
 
   
 
@@ -139,11 +139,11 @@ For Raspberry Pi, you can multiply the frequency by pixels, [read more](https://
 
   
 
-2) You can change EDID with path (read above)
+2) 	You can override the EDID using the patch (read above)
 
   
 
-3) You can replace the EDID yourself
+3) 	You can manually override the EDID.
 
 
 ```
@@ -158,7 +158,8 @@ https://raw.githubusercontent.com/niz93/Open-TV-COMAND/main/EDID/Mercedes_COMAND
 `sudo nano /boot/firmware/cmdline.txt`
   
 
-insert in end string:
+Append the following parameter to the existing line:
+	
 `drm.edid_firmware=HDMI-A-1:edid/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid,HDMI-A-2:edid/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid`
 
   
@@ -208,12 +209,12 @@ sudo reboot
 
 ## Color correction
 
-This display has issues with low tones, which leads to significant color distortions. Simple gamma correction does not solve the problem: restoring low tones results in distortions of medium and high tones.
-Using Spyder4, I synthesized an ICC profile to correct the hues and inter‑dependencies of RGB. All luminance values are black-level-subtracted and normalized to the measured white level.
+This display has poor shadow detail reproduction, which leads to significant color distortions. Simple gamma correction does not solve the problem: restoring shadow tones results in distortions of 	midtones and highlights.
+Using Spyder4, I generated an ICC profile to correct the hues and interactions between RGB channels. All luminance values are black-level-subtracted and normalized to the measured white level.
 
 
 The main problem with the display is:
-A significant loss of brightness in the dark shades area has been confirmed.
+A significant loss of luminance in the shadow region has been confirmed..
 Without correction, the display reproduces dark areas of the image significantly darker than the sRGB specification allows.
 
 
@@ -248,7 +249,7 @@ double correction.
 
 `Mercedes_COMAND2_LQ5AW136.icc` 
 
-|RGB|	Standard sRGB|	Without correction|	With correction ICC |
+|RGB|	sRGB reference|	Without correction|	With ICC correction|
 |-----|--------|--------|--------|
 |8|		0,243%|	0,034%|		0,251%|
 |16|	0,518%|	0,074%|		0,510%|
@@ -258,7 +259,7 @@ double correction.
 |64|	5,127%|	1,013%|		5,154%|
 |128|	21,586%|17,916%|		21,420%|
 
-Dark RGB shades 8–32 without compensation are approximately seven times darker than necessary.
+Without compensation, grayscale levels 8–32 produce only about one-seventh of the expected sRGB luminance above the black level.
 This is precisely what explains the poor visibility of the map’s details, dark backgrounds, and interface elements.
 
 
@@ -275,19 +276,19 @@ Examples of grayscale conversion:
 |32|71|
 |255|255|
 
-without correction
+Without correction
   <p align="center">
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/without%20ICC.jpeg" alt="without correction" width="70%" />
 </p>
 
-with correction
+With ICC correction
   <p align="center">
   <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/with%20ICC.jpeg" alt="with correction" width="70%" />
 </p>
 
-ICC efficiency:
-- The average color error decreased by 63.4% compared to the image without compensation.
-- The brightness error for dark shades decreased approximately 48.5 times compared to the original state.
+ICC correction performance:
+- 	The mean CIEDE2000 color error (ΔE00) was reduced by 63.4% compared to the image without compensation.
+- The shadow luminance RMSE was reduced by a factor of approximately 48.5 compared to the uncorrected state.
 - Improvement compared to the absence of compensation was achieved for 125 out of 130 test patches.
 
 ICC is particularly beneficial for mixed interface colors, where a single general brightness curve is insufficient.
@@ -300,7 +301,7 @@ The correction was independently validated using
 450 additional physical measurements.
 
 The ICC profile was developed for the tested COMAND
-display in dark conditions with Full Range RGB input.
+display in dark conditions with Full-range RGB input (0–255).
 
 
 ##  Color gamut vs sRGB
@@ -326,11 +327,11 @@ Color correction improves color accuracy within the physical limitations of the 
 |⚪ White| 0.3018| 0.3370| 0.3127| 0.3290|
 
 
-Most noticeable flaws:
+Key color reproduction limitations:
 
 - Red — insufficiently saturated, shifted towards orange.
 - Green — insufficiently saturated.
 - Blue — significantly shifted towards cyan.
-- White is slightly colder than the reference D65.
+- The measured white point is slightly cooler than D65.
 
 The contrast ratio under the studied conditions is approximately 77:1.
