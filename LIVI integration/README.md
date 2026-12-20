@@ -2,24 +2,16 @@
 
 Display media metadata on a supported Mercedes-Benz instrument cluster (IC) and forward selected vehicle signals from the COMAND CAN bus to [LIVI](https://github.com/f-io/LIVI), using an [Open-TV-COMAND](../README.md) STM32/CANable USB bridge.
 
-> **Status:** Experimental LIVI 11 integration. The repository code targets LIVI Core IPC protocol **12**. The protocol, VSS publishing command and cluster character mappings must be checked against the exact LIVI and STM32 firmware builds installed in your vehicle. The documentation below describes the current source, not a fully validated end-to-end installation.
+
 
 ## Instrument-cluster photo
 
-The main repository already includes a photo demonstrating the COMAND-to-IC text output:
 
 <p align="center">
   <img src="../pic/ASCII-IC.jpg" alt="Mercedes instrument cluster displaying text sent over Open-TV-COMAND USB CDC and CAN" width="75%">
 </p>
 
-**Photo needed:** Replace or supplement this generic text-output photo with a real, clearly readable photograph of the *LIVI integration running on the instrument cluster*, ideally showing a track title or connected phone name. Suggested path: `../pic/LIVI-IC.jpg`. After the photo is committed, uncomment the following HTML block and update its caption. Do not use a mock-up as proof of hardware operation.
 
-<!--
-<p align="center">
-  <img src="../pic/LIVI-IC.jpg" alt="LIVI track metadata displayed on the Mercedes instrument cluster through Open-TV-COMAND" width="75%">
-  <br><em>Live LIVI track metadata on the Mercedes instrument cluster.</em>
-</p>
--->
 
 ## How it works
 
@@ -126,7 +118,7 @@ Only **one text source** is displayed at a time; the items below are fallbacks, 
 3. No active playback but a projection session is active: **connected device name**, otherwise the protocol (`CARPLAY`, `AND AUTO` or `AIRPLAY`).
 4. No relevant session: `LIVI`.
 
-When a different text value arrives, the script immediately sends its first eight encoded bytes and restarts scrolling if the string is longer than eight bytes. The two-second delay applies **only to scrolling**, not to the initial text update. End-to-end reaction time on a physical IC has not been measured.
+When a different text value arrives, the script immediately sends its first eight encoded bytes and restarts scrolling if the string is longer than eight bytes. The two-second delay applies **only to scrolling**, not to the initial text update.
 
 The phone's name is selected from the active devices whose projection protocol matches the current session. If the state is ambiguous, the protocol label is shown rather than guessing which phone is in use.
 
@@ -137,11 +129,10 @@ The display path sends single bytes, not UTF-8. `LiviToSerial.py` uses Unicode n
 ```python
 MERCEDES_CHARSET = {
     # Example mapping — enable only after confirming the glyph on your IC:
-    # 'Ä': 0xD1,
+     'Ä': 0xD1,
 }
 ```
 
-**Important:** The current committed script already has several extended entries **enabled**, including some that were only hypotheses in the previous HU/NAV character research (for example `0xC5`, `0xD4`, `0xD5` and `0xD8`). These are **not yet proven to render correctly in the IC TV-text path**. Review or comment out unverified entries before relying on them. A glyph seen on the COMAND head unit or NAV screen does not prove that the instrument cluster uses the same mapping.
 
 ### Scan the IC character table
 
@@ -179,7 +170,7 @@ Record the IC screen in one uninterrupted video, ideally with sufficient exposur
 | `0x0448` | Interprets `E4 00 02` as reverse; `E4 00 01` as non-reverse and publishes a selected-gear VSS value. | `01` is *not proof of physical Drive gear*; verify across gear positions. |
 | `0x0464` | Parses selected byte fields for day/night, dimmer and a tentative speed value. | Signal layout and speed scaling require hardware validation. |
 
-The script prints received `RX ID ... HEX ...` and `TX ID ...` lines from the STM32 if supplied by the firmware. It does **not** write a `cardata.json` file. The firmware in the current repository appears to format CAN **RX** messages; do not assume that `TX ID` logging exists without checking the flashed firmware.
+The script prints received `RX ID ... HEX ...` and `TX ID ...` lines from the STM32 if supplied by the firmware. 
 
 The reverse-camera behavior additionally depends on LIVI settings and a working configured camera. A received reverse signal does not by itself guarantee that the video switches.
 

@@ -1,34 +1,69 @@
 
-# Open TV for COMAND 2.0 or 2.5
+# Open TV for COMAND 2.0 / 2.5 / 2.0 MOPF
 
-This emulator TV tuner for Mercedes (Bosch) COMAND 2.0 or 2.5 for Carplay and AndroidAuto integration or other applications (So, it’s possible with VAG RNS‑D and RNS‑MFD.)
+An open-source TV tuner emulator for Mercedes-Benz Bosch COMAND 2.0 / 2.5 / 2.0 MOPF, designed to integrate modern infotainment systems while retaining the original head unit, display and controls.
+
+The project enables Apple CarPlay and Android Auto integration, USB HID control, instrument cluster text output and vehicle telemetry.
+
+Potential compatibility with VAG RNS-D and RNS-MFD is also being considered.
 
 [Instructions for the youngest and most inexperienced. Integration of Carplay, Android Auto in COMAND 2.0 2.5.](https://github.com/niz93/Open-TV-COMAND/wiki/Instructions-for-the-youngest-and-most-inexperienced.-Integration-of-Carplay,-Android-Auto-in-COMAND-2.0-2.5.)
 [Инструкция для самых маленьких и неопытных. Интеграция Carplay, Android Auto в COMAND 2.0/2.5.](https://www.drive2.ru/l/741129387188950679/)
 
 <p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/CP_on_COMAND.jpg" alt="CP on COMAND" width="70%" />
+  <img src="pic/CP_on_COMAND.jpg" alt="Apple CarPlay on Mercedes-Benz COMAND" width="75%" />
 </p>
 
+## Table of contents
 
-## What is it
+- [Overview](#overview)
+- [Firmware installation](#firmware-installation)
+- [COMAND to USB HID key mapping](#comand-to-usb-hid-key-mapping)
+- [Software-triggered STM32 DFU mode](#software-triggered-stm32-dfu-mode)
+- [Automated firmware updates from Linux](#automated-firmware-updates-from-linux)
+- [Instrument cluster text output](#instrument-cluster-text-output)
+- [LIVI integration](#livi-integration)
+- [COMAND display and EDID](#comand-display-and-edid)
+- [CAN bus protocol research](#can-bus-protocol-research)
+- [Potentially compatible head units](#potentially-compatible-head-units)
+- [Support and contributions](#support-and-contributions)
+- [License](#license)
 
-This emulator work over [MKS CANable V1.0](https://github.com/makerbase-mks/CANable-MKS), initializes TV mode and forwards the pressing of buttons on the panel to usb via HID keyboard
+## Overview
 
-### How to use?
+Open-TV-COMAND runs on the [MKS CANable V1.0](https://github.com/makerbase-mks/CANable-MKS) (STM32F072) and emulates the original TV tuner over the vehicle CAN bus.
 
-1) Install the BOOT jumper on CANable 1.0 
-2) Open [DfuSeDemo ](https://www.st.com/en/development-tools/stsw-stm32080.html) (DFU USB device firmware upgrade)
-3) [Download Open.TV.COMAND.over.CANable.dfu file from latest releases](https://github.com/niz93/Open-TV-COMAND/releases/latest/download/Open.TV.COMAND.over.CANable.dfu)
-4) Connect CANable 1.0 via USB
-5) Upgrade CANable 1.0
-4) Disconnect CANable 1.0 
-6) Remove BOOT jumper
-7) Connect CAN from COMAND (Connector C2, Pin 17, 18) and plug USB in PC
-8) Use it! Press keyboard on comand for action on PC
+### Features
+
+- Original COMAND TV mode activation.
+- USB HID keyboard emulation.
+- COMAND front panel and steering wheel button support.
+- Instrument cluster text output via USB CDC-ACM.
+- CAN bus data forwarding to a Linux host.
+- [LIVI integration](LIVI%20integration) with media metadata and vehicle telemetry.
+- Software-triggered STM32 DFU bootloader.
+- [Custom EDID profiles](EDID) for the original COMAND display.
+
+## Firmware installation
+
+### Initial installation via USB DFU
+
+1. Install the BOOT jumper on the MKS CANable V1.0.
+2. Open [DfuSeDemo](https://www.st.com/en/development-tools/stsw-stm32080.html).
+3. Download [Open.TV.COMAND.over.CANable.dfu](https://github.com/niz93/Open-TV-COMAND/releases/latest/download/Open.TV.COMAND.over.CANable.dfu) from the latest release.
+4. Connect the CANable board to your computer via USB.
+5. Flash the downloaded firmware.
+6. Disconnect the CANable board from USB.
+7. Remove the BOOT jumper.
+8. Connect the CAN interface to COMAND (connector C2, pins 17 and 18).
+9. Connect the CANable board to your host device via USB.
+
+The device is now ready to emulate the original TV tuner and forward COMAND button presses as USB HID keyboard events.
+
+Subsequent firmware updates can be performed using the software-triggered DFU mode without reinstalling the BOOT jumper.
 
 
-### Table bends key COMAND - HID
+## COMAND to USB HID key mapping
 
 | COMAND CAN key | HID key D-pad mode (default)*| HID key numeric mode* | Long press function** |
 |----------------|:---------------------------:|:--------------------:|:-------------------:|
@@ -65,53 +100,18 @@ This emulator work over [MKS CANable V1.0](https://github.com/makerbase-mks/CANa
 
 ***Pressing the TV button and any other
 
-## ASCII text - USB CDC-ACM - COMAND - IC 
 
-If your dashboard supports the output of data from commands, you can output up to 8 characters of text, send from 0 to 8 characters without any additional characters, more than 8 characters will be discarded, the first 8 will be displayed
+## Software-triggered STM32 DFU mode 
 
-Open the CDC-ACM in your OS and send the string 
+The firmware supports switching the STM32 into its built-in DFU bootloader directly through the USB CDC-ACM interface, without manually changing the BOOT jumper.
 
-<p align="center">
-  <img src="https://github.com/niz93/Open-TV-COMAND/blob/main/pic/ASCII-IC.jpg?raw=true" />
-</p>
-
-### LiviToSerial script
-
-A lightweight Python script designed for Linux-based In-Vehicle Infotainment (**LIVI**) systems. It provides bidirectional communication via a serial port (`/dev/ttyACM0`) to synchronize media metadata with **COMAND** head units via CAN bus bridges) and log incoming diagnostic data.
-
-### Features LiviToSerial script
-
-- **ASCII Transcoding**: Transliterates non-ASCII track metadata on the fly using `unidecode` for hardware compatibility.
-- **Dynamic Text Scrolling**: Automatically scrolls track titles longer than 8 characters with a configurable initial pause and smooth scrolling speed.
-- **Bidirectional CAN-to-USB Bridging** – Processes high-density raw CAN bus frames from the STM32 controller asynchronously using non-blocking I/O (`os.O_NONBLOCK`) to prevent data frame drops or corruption. Logs real-time incoming data streams into a structured JSON file (cardata.json) for downstream system diagnostics.
-- **LIVI Telemetry REST API Integration** – Maps decoded hex sequences directly into localized JSON payloads and dispatches them to the LIVI core state engine over low-latency HTTP POST requests.
--  **Automated Parking Camera Trigger** – Monitors `ID 0448` (COMAND to Navi) in real-time, instantly pushing `reverse: true` and `gear: "R"` vectors to open the backup camera view across the entire main screen on reverse gear engagement.
--  **Day/Night & Dimmer Sync** – Parses `ID 0464` (COMAND to TV) to extract physical photocell light sensor state and dashboard dimming wheel values, automatically switching CarPlay/Android Auto maps and LIVI UI between Light and Dark themes.
-
-
-
-### Install LiviToSerial script
-
-```
-sudo apt install python3-unidecode
-sudo wget https://github.com/niz93/Open-TV-COMAND/raw/refs/heads/main/LIVI%20integration/LiviToSerial.py
-sudo chmod +x ~/LiviToSerial.py
-cd /etc/systemd/system/
-sudo wget https://github.com/niz93/Open-TV-COMAND/raw/refs/heads/main/LIVI%20integration/LiviToSerial.service
-sudo systemctl enable LiviToSerial.service
-```
-
-## Switch to DFU from CDC-ACM STM32 
-
-The project includes switch to DFU bootloader from CDC-ACM STM32 without manual hardware jumper switching.
-
-### How to use switch to DFU STM32
+### How to use switch to DFU STM32, Entering DFU mode
 
 Open the CDC-ACM in your OS and send the `"DFU_BOOT"` string 
 
 When the STM32 enters DFU mode, the board returns `"DFU_BOOT_OK"` and the host detects the USB device (0483:df11), which enumerates as a USB DFU Device.
 
-## Automated DFU STM32 flash update from Linux  
+## Automated firmware updates from Linux
 
 The project includes an automated deployment script `flash_stm32.sh` to update the STM32 microcontroller firmware directly from a Linux host (e.g., Raspberry Pi or Orange Pi) without manual hardware jumper switching.
 
@@ -131,7 +131,7 @@ sudo apt-get install dfu-util
 Download and make executable `flash_stm32.sh`
 
 ```
-sudo wget https://raw.githubusercontent.com/niz93/Open-TV-COMAND/refs/heads/main/LIVI%20integration/flash_stm32.sh
+sudo wget -O "/home/pi/Open TV COMAND.bin" https://github.com/niz93/Open-TV-COMAND/releases/latest/download/Open.TV.COMAND.over.CANable.bin
 sudo chmod +x  ./flash_stm32.sh
 ```
 
@@ -148,19 +148,217 @@ and run flash script:
 ```
 ./flash_stm32.sh
 ```
-
-
-### Script Environment Configuration
+### Script configuration
 Before executing, ensure the following parameters inside `flash_stm32.sh` match your system paths:
 * `PORT`: Path to the virtual COM port (Default: `/dev/ttyACM0`)
 * `FIRMWARE_BIN`: Absolute path to your compiled pure binary file (Default: `/home/pi/Open TV COMAND.bin`)
 * `SERVICE_NAME`: The systemd service to manage (Default: `LiviToSerial.service`)
 
+## Instrument cluster text output
+
+On compatible Mercedes-Benz instrument clusters (IC), Open-TV-COMAND can display up to eight characters using the original TV tuner CAN protocol.
+
+Text is sent directly to the USB CDC-ACM interface without additional framing or line endings.
+
+- Maximum text length: 8 bytes.
+- Standard ASCII support.
+- Extended Mercedes character encoding under investigation.
+- Single-byte character encoding.
+- Send raw character bytes rather than UTF-8 sequences.
+- CAN message ID: `0x0264`.
+- TV text identifier: `0x47`.
+
+The USB CDC-ACM interface can be accessed from Windows, Linux or any other operating system supporting virtual serial ports.
+
+<p align="center">
+  <img src="pic/ASCII-IC.jpg" alt="Instrument cluster text output" width="75%" />
+</p>
+
+## LIVI integration
+
+Open-TV-COMAND provides bidirectional integration with [LIVI](https://github.com/f-io/LIVI), an open-source infotainment system supporting Apple CarPlay and Android Auto.
+
+### Features
+
+| Feature | Description |
+|---|---|
+| Media metadata | Track title on the original instrument cluster |
+| Connected device | Phone name when media is not playing |
+| Text scrolling | Automatic scrolling of long titles |
+| Character encoding | Custom Mercedes IC character mapping |
+| Reverse gear | Automatic reverse camera trigger through LIVI |
+| Vehicle speed | CAN-based vehicle speed reporting |
+| Day/night mode | Automatic synchronization with COMAND |
+| Display dimmer | Dashboard brightness synchronization |
+| LIVI Core IPC | Event-driven media and device state updates |
+| VSS API | Vehicle telemetry integration |
+
+The current implementation targets LIVI 11 and does not require modifications to LIVI itself.
+
+**[LIVI integration — Installation and documentation](LIVI%20integration)**
+
+## COMAND display and EDID
+
+Custom EDID profiles designed for the original COMAND display using its analog RGBS TV input.
+
+The profiles are intended to improve pixel alignment and video timing compatibility with modern HDMI video sources.
+
+- Sharp LQ5AW136 LCD panel.
+- Custom progressive and interlaced video timings.
+- Pixel alignment and visible area adjustment.
+- HDMI-to-VGA and RGBS integration.
+- Display color response measurements.
+- ICC color profiles and digital color correction.
+
+**[EDID profiles and technical documentation](EDID)**
+
+## CAN bus protocol research
+
+The project also documents the original Mercedes-Benz COMAND CAN bus communication, including TV tuner emulation, instrument cluster communication and vehicle telemetry.
+
+The collected CAN logs and protocol documentation are available for further research and development.
+
+- [COMAND 2.0 / 2.5 CAN protocol](CAN%20COMAND%202.0-2.5%20protocol)
+- [Recorded CAN bus logs](LOG%20CAN)
+- [STM32 firmware source code](Open%20TV%20COMAND)
+
+## Potentially compatible head units
+
+Open-TV-COMAND targets early Bosch / Blaupunkt infotainment
+systems equipped with an external TV tuner interface.
+
+The following list identifies potentially compatible hardware
+and related head units for further research.
+
+Compatibility with individual part numbers has not necessarily
+been verified.
+
+### Compatibility status
+
+| Status | Description |
+|---|---|
+| Verified | Tested with Open-TV-COMAND |
+| Potential | Potentially compatible hardware |
+| Unknown | Further hardware or protocol investigation required |
+| Not supported | Confirmed incompatible |
+
+### Mercedes-Benz — COMAND 2.0
+
+| Vehicle platform | Region | OEM part numbers | Status |
+|---|---|---|---|
+| W163 | ECE | `A1638201489`, `A1638203689` | Verified |
+| W208 | ECE | `A2088203089`, `A2088203489`, `A2088203789`, `A2088204089`, `A2088204489` | Verified |
+| W208 | USA | `A2088203189`, `A2088203589`, `A2088203889` | Unknown |
+| W210 | ECE / UK | `A2108204889`, `A2108205189`, `A2108205489`, `A2108205689` | Verified |
+| W210 | USA | `A2108204989`, `A2108205289` | Unknown |
+| W210 | USA | `A2108205589` | Unknown — no factory TV support reported |
+| W203 / W209 | ECE | `A2038209189`, `A2038209689`, `A2038273642`, `A2038275242` | Verified |
+| W203 / W209 | USA | `A2038209289`, `A2038273142`, `A2038273742`, `A2038275342` | Unknown |
+| W203 / W209 | Japan | `A2038209389`, `A2038272342`, `A2038275442` | Unknown |
+| W463 | ECE | `A4638201089`, `A4638201589`, `A4638201689` | Verified |
+| W463 | USA | `A4638201889` | Unknown |
+| W463 | Japan | `A4638201789` | Unknown |
+| R230 | ECE | `A2308200589`, `A2308202589` | Potential |
+| R230 | USA | `A2308200689` | Unknown |
+| R230 | Japan | `A2308202389`, `A2308202989` | Unknown |
+
+### Mercedes-Benz — COMAND 2.5
+
+| Vehicle platform | Version | OEM part numbers | Status |
+|---|---|---|---|
+| W220 / C215 | Early non-DX | `A2208200389`, `A2208204689` | Potential |
+| W220 / C215 | DX | `A2208207126`, `A2208203489`, `A2208203789`, `A2208204089`, `A2208204889`, `A2208270442` | Verified |
+| W220 / C215 | USA | `A2208200489`, `A2208203589`, `A2208204189` | Unknown |
+
+### Mercedes-Benz — COMAND 2.0 MOPF (16:9)
+
+| Vehicle platform | Version | OEM part numbers | Status |
+|---|---|---|---|
+| W220 / C215 | ECE | `A2208205889` | Verified |
+| W220 / C215 | USA | `A2208205989` | Unknown — no TV button |
+| W220 / C215 | Without navigation | `A2208271442` | Unknown |
+
+### Audi — Navigation Plus RNS-D
+
+| Vehicle platform | OEM part numbers | Status |
+|---|---|---|
+| A3 8L | `8L0035192D`, `8L0035192F`, `8L0035192G` | Potential |
+| A4 B5 | `8D0035192D` | Potential |
+| A4 B5 | `8D0035192E`, `8D0035192G` | Potential |
+| A4 B6 | `8E0035192`, `8E0035192A`, `8E0035192B` | Potential — verify RNS-D hardware |
+| A6 C5 | `4B0035192A`, `4B0035192E` | Potential |
+| A6 C5 | `4B0035192F`, `4B0035192H`, `4B0035192K`, `4B0035192L`, `4B0035192M` | Potential |
+| A8 D2 | `4D0035192C`, `4D0035192E` | Potential |
+| A8 D2 | `4D0035192H`, `4D0035192M` | Potential |
+
+### Volkswagen — RNS-MFD (MFD1)
+
+| Vehicle platform | OEM part numbers | Status |
+|---|---|---|
+| Golf / Bora / Passat | `3B0035191D`, `3B0035191DX`, `3B0035191G` | Potential |
+| Golf / Bora / Passat | `3B0035191F` | Potential |
+| Sharan | `7M0035191` | Potential |
+| Transporter | `7H0035191` | Unknown — verify hardware |
+
+### Other related head units
+
+| Manufacturer | Head unit | OEM part numbers | Status |
+|---|---|---|---|
+| Škoda | MFD | `1U0035191A`, `1U0035191AX` | Potential |
+| Škoda | MFD | `1U0035191B` | Potential |
 
 
-## Support
 
-For support open [issues](https://github.com/niz93/Open-TV-COMAND/issues/) and describe your situation. 
+> [!IMPORTANT]
+> COMAND 2.0, COMAND 2.5 and COMAND 2.0 MOPF are
+> early-generation Bosch / Blaupunkt systems.
+>
+> COMAND APS NTG1, NTG2, NTG2.5 and other NTG systems
+> are different hardware generations and are outside
+> the current project scope.
+>
+> VAG MFD2, MCD, RNS-E, RNS 510 and later navigation
+> systems are also outside the current project scope.
+
+> [!NOTE]
+> Hardware similarity does not guarantee protocol compatibility.
+> Regional firmware, TV input availability, CAN bus configuration,
+> display timings and instrument cluster communication may differ.
+>
+> VAG part numbers ending in X may identify factory exchange units
+> rather than separate hardware revisions.
+>
+> Some head units may require firmware changes or additional
+> hardware adaptations.
+
+### Compatibility reports
+
+If you have tested Open-TV-COMAND with a head unit listed above,
+or with another related navigation system, please open an
+[issue](https://github.com/niz93/Open-TV-COMAND/issues).
+
+Please include:
+
+- Vehicle model and production year.
+- Head unit OEM part number.
+- Bosch / Blaupunkt manufacturer part number.
+- Hardware and software versions.
+- Regional version.
+- TV mode activation result.
+- USB HID control result.
+- Instrument cluster text output result.
+- CAN bus logs, if available.
+- Photographs of the head unit and its identification label.
+
+## Support and contributions
+
+Bug reports, compatibility reports, feature requests and contributions are welcome.
+
+- [Report an issue](https://github.com/niz93/Open-TV-COMAND/issues)
+- [Submit a pull request](https://github.com/niz93/Open-TV-COMAND/pulls)
+- [Download the latest release](https://github.com/niz93/Open-TV-COMAND/releases/latest)
+
+When reporting hardware compatibility or technical issues, please include the head unit part number, hardware and software versions, and relevant CAN bus logs whenever possible.
 
 ## License
 
