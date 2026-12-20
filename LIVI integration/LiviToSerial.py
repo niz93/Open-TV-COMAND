@@ -1,284 +1,557 @@
 #!/usr/bin/env python3
+"""Open-TV-COMAND <-> modern LIVI bridge (LIVI 11 / protocol 12).
+
+STM32 USB CDC: read RX CAN, write up to 8 encoded bytes for the IC.
+LIVI: read nowPlaying from its versioned Unix core socket; publish VSS
+signals through the official `livi-core api publish` CLI (no LIVI patch).
+"""
+
+import glob
 import json
 import os
+import re
+import select
+import shutil
+import socket
+import struct
+import subprocess
+import threading
 import time
 import termios
-import unidecode
-import re
-import urllib.request
+import unicodedata
+from pathlib import Path
 
-# Global configuration paths
-JSON_FILE = os.path.expanduser("~/.config/LIVI/state/media.json")
-OUTPUT_JSON_FILE = os.path.expanduser("~/.config/LIVI/state/cardata.json")
-SERIAL_PORT = "/dev/ttyACM0"
+try:
+    from unidecode import unidecode
+except ImportError:
+    def unidecode(value):
+        return value.encode('ascii', 'ignore').decode('ascii')
 
-# LIVI Telemetry REST API Endpoint
-LIVI_TELEMETRY_URL = "http://localhost:4000/telemetry"
+HOME = Path.home()
+SERIAL_PORT = os.getenv('COMAND_SERIAL', '/dev/ttyACM0')
 
-# Text scrolling animation parameters
-NUMBER_OF_CHARACTERS = 8      # Visible display window width
-SCROLL_SPEED = 0.5            # Delay between text shifts (in seconds)
-PAUSE_START = 2.0             # Initial freeze time before scrolling starts
+# Pinned to the actual LIVI core IPC protocol on main, 2026-12-20.
+LIVI_PROTOCOL = 12
+NUMBER_OF_CHARACTERS = 8
+SCROLL_SPEED = 0.5
+PAUSE_START = 2.0
 
-def to_ascii(text: str) -> str:
-    """Converts localized UTF-8 text to clean ASCII for physical hardware displays."""
-    return unidecode.unidecode(text) if text else ""
+CAN_PATTERN = re.compile(r'^RX ID\s+([0-9a-fA-F]{1,4})\s+(?:HEX|DATA:|Data:)(?:\s+((?:[0-9a-fA-F]{2}\s*)*))?\s*$')
+
+VSS_SPEED = 'Speed'
+VSS_GEAR = 'Powertrain.Transmission.SelectedGear'
+VSS_NIGHT = 'Cabin.Infotainment.HMI.DayNightMode'
+VSS_THEME = 'Cabin.Infotainment.HMI.IsDarkMode'
+VSS_DIMMER = 'Cabin.Infotainment.HMI.Dimmer'
+
+
+def core_sockets():
+    explicit = os.getenv('LIVI_CORE_SOCKET')
+    if explicit:
+        return [explicit]
+    uid = os.getuid()
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    paths = []
+    if runtime:
+        paths.append(f'{runtime}/livi/core.sock')
+    paths.extend([f'/run/user/{uid}/livi/core.sock', f'/tmp/livi-{uid}/core.sock'])
+    return list(dict.fromkeys(paths))
+
+
+def apply_patch(state, op):
+    path = op.get('path', [])
+    if not isinstance(path, list):
+        return
+    if not path:
+        if op.get('op') == 'set' and isinstance(op.get('value'), dict):
+            state.clear()
+            state.update(op['value'])
+        return
+    obj = state
+    try:
+        for part in path[:-1]:
+            obj = obj[int(part)] if isinstance(obj, list) else obj[part]
+        key = path[-1]
+        if isinstance(obj, list):
+            key = int(key)
+            if op.get('op') == 'set':
+                if key == len(obj):
+                    obj.append(op.get('value'))
+                else:
+                    obj[key] = op.get('value')
+            elif op.get('op') == 'remove':
+                obj.pop(key)
+        elif isinstance(obj, dict):
+            if op.get('op') == 'set':
+                obj[key] = op.get('value')
+            elif op.get('op') == 'remove':
+                obj.pop(key, None)
+    except (KeyError, IndexError, TypeError, ValueError):
+        return
+
+
+class MediaFeed:
+    """LIVI IPC state mirror; runs independent from STM32 serial polling."""
+
+    def __init__(self):
+        self._song = 'STARTING'
+        self._lock = threading.Lock()
+
+    def title(self):
+        with self._lock:
+            return self._song
+
+    def update(self, state):
+        with self._lock:
+            self._song = choose_text(state)
+
+    def loop(self):
+        while True:
+            connected = False
+            for path in core_sockets():
+                try:
+                    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                        client.settimeout(1.0)
+                        client.connect(path)
+                        connected = True
+                        hello = json.dumps({
+                            'type': 'hello', 'protocol': LIVI_PROTOCOL,
+                            'client': 'Open-TV-COMAND',
+                        }, separators=(',', ':')).encode('utf-8')
+                        client.sendall(struct.pack('<I', len(hello)) + hello)
+                        print(f'[LIVI] connected to {path}', flush=True)
+                        data = bytearray()
+                        state = {}
+                        while True:
+                            try:
+                                chunk = client.recv(65536)
+                            except socket.timeout:
+                                continue
+                            if not chunk:
+                                raise ConnectionError('LIVI core closed the socket')
+                            data.extend(chunk)
+                            while len(data) >= 4:
+                                size = struct.unpack_from('<I', data)[0]
+                                if size > 16 * 1024 * 1024:
+                                    raise ValueError(f'oversized LIVI frame: {size}')
+                                if len(data) < size + 4:
+                                    break
+                                msg = json.loads(data[4:size + 4])
+                                del data[:size + 4]
+                                kind = msg.get('type')
+                                if kind == 'welcome':
+                                    state = msg.get('state') or {}
+                                    if not isinstance(state, dict):
+                                        state = {}
+                                    self.update(state)
+                                    print(f'[LIVI] core version: {msg.get("version")}', flush=True)
+                                elif kind == 'patch':
+                                    for op in msg.get('ops', []):
+                                        apply_patch(state, op)
+                                    self.update(state)
+                                elif kind == 'refused':
+                                    raise ValueError(f'LIVI refused IPC: {msg.get("reason")}')
+                except (OSError, ValueError, ConnectionError, json.JSONDecodeError) as err:
+                    if connected:
+                        print(f'[LIVI] IPC lost: {err}', flush=True)
+                    connected = False
+            with self._lock:
+                self._song = 'OFFLINE'
+            time.sleep(2)
+
+
+def livi_command():
+    """Use the CLI shipped with the current LIVI AppImage or livi-core."""
+    specified = os.getenv('LIVI_APPIMAGE')
+    if specified:
+        return [specified, 'api', 'publish']
+    binary = shutil.which('livi-core')
+    if binary:
+        return [binary, 'api', 'publish']
+    matches = []
+    for pat in [str(HOME / 'LIVI/*linux-arm64.AppImage'),
+                str(HOME / 'LIVI/*linux-*.AppImage'),
+                str(HOME / '*linux-arm64.AppImage')]:
+        matches.extend(glob.glob(pat))
+    if matches:
+        newest = max(set(matches), key=os.path.getmtime)
+        return [newest, 'api', 'publish']
+    return None
+
+
+class VehiclePublisher:
+    """Do not block serial receive while LIVI CLI starts or sends HTTPS."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.changed = threading.Event()
+        self.latest = {}
+        self.command = livi_command()
+
+    def publish(self, changes):
+        with self.lock:
+            if any(self.latest.get(k) != v for k, v in changes.items()):
+                self.latest.update(changes)
+                self.latest = {k: v for k, v in self.latest.items() if v is not None}
+                self.changed.set()
+
+    def loop(self):
+        while True:
+            self.changed.wait(5)
+            with self.lock:
+                self.changed.clear()
+                changes = self.latest.copy()
+            if not changes:
+                continue
+            cmd = self.command or livi_command()
+            if cmd is None:
+                print('[VSS] LIVI CLI missing', flush=True)
+                continue
+            args = cmd + [f'{k}={str(v).lower() if isinstance(v, bool) else v}'
+                          for k, v in changes.items()]
+            try:
+                run = subprocess.run(args, text=True, capture_output=True, timeout=7)
+                if run.returncode:
+                    print(f'[VSS] publish failed: {run.stderr.strip() or run.stdout.strip()}', flush=True)
+                    time.sleep(1)
+                else:
+                    print(f'[VSS] {changes}', flush=True)
+            except (OSError, subprocess.TimeoutExpired) as err:
+                print(f'[VSS] publish error: {err}', flush=True)
+                time.sleep(1)
+
+
+def parse_can(line):
+    match = CAN_PATTERN.match(line)
+    if match is None:
+        return None
+    can_id = int(match.group(1), 16)
+    raw = match.group(2) or ''
+    payload = bytes.fromhex(raw) if raw.strip() else b''
+    return can_id, payload
+
+
+def decode_vehicle(can_id, data):
+    out = {}
+    if can_id == 0x448 and len(data) >= 4 and data[1:3] == b'\xE4\x00':
+        # 0x02 = reverse; 0x01 = non-reverse (represented as drive).
+        if data[3] == 0x02:
+            out[VSS_GEAR] = -1
+        elif data[3] == 0x01:
+            out[VSS_GEAR] = 127
+    elif can_id == 0x464 and len(data) >= 8 and data[1] == 0x24:
+        # Preserve the original COMAND mapping; don't confuse 0x0264 with 0x0464.
+        if data[3] == 0x00:
+            out[VSS_DIMMER] = 0.0
+        elif 0x0C <= data[3] <= 0x64:
+            out[VSS_DIMMER] = float(data[3])
+        if data[4] in (0x00, 0x40):
+            night = data[4] == 0x40
+            out[VSS_NIGHT] = 'NIGHT' if night else 'DAY'
+            out[VSS_THEME] = night
+        speed_raw = (data[7] << 8) | data[6]
+        if speed_raw not in (0xFFFF, 0x3FFF) and speed_raw < 0x3FFF:
+            out[VSS_SPEED] = round(speed_raw / 16.1, 1)
+        else:
+            out[VSS_SPEED] = None
+    return out
+
 
 def configure_serial(fd):
-    """Configures the termios structure for CDC ACM USB raw serial communication."""
     attrs = termios.tcgetattr(fd)
-
-    attrs[0] = 0  # iflag: Disable all input processing
-    attrs[1] = 0  # oflag: Disable all output processing
-    attrs[2] = termios.CS8 | termios.CLOCAL | termios.CREAD  # cflag: 8-bit, local line, enable receiver
-    attrs[3] = 0  # lflag: Disable canonical mode, echo, and signaling
-
-    # Non-blocking read configuration
+    attrs[0] = 0
+    attrs[1] = 0
+    attrs[2] = termios.CS8 | termios.CLOCAL | termios.CREAD
+    attrs[3] = 0
     attrs[6][termios.VMIN] = 0
     attrs[6][termios.VTIME] = 0
-
     termios.tcsetattr(fd, termios.TCSANOW, attrs)
 
-def read_song_name():
-    """Reads current track info from LIVI core media state file."""
-    try:
-        with open(JSON_FILE, "r", encoding="utf-8") as f:
-            song = json.load(f)["payload"]["title"]
-            if not song or song.strip() == "-":
-                return "NO PLAY"
-            return song
-    except (FileNotFoundError, json.JSONDecodeError, KeyError):
-        return "NO PLAY"
 
-def send_to_livi(payload: dict):
-    """Dispatches extracted vehicle metrics to LIVI API over low-latency HTTP POST."""
-    try:
-        data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            LIVI_TELEMETRY_URL, 
-            data=data, 
-            headers={"Content-Type": "application/json"},
-            method="POST"
-        )
-        # Short timeout keeps serial read execution safe and blocking-free
-        with urllib.request.urlopen(req, timeout=0.2):
-            pass
-    except Exception as e:
-        # Prevent runtime crashes if the LIVI backend service is rebooting
-        print(f"LIVI Telemetry send error: {e}")
+# Add only characters verified on the IC TV text interface.
+# Keys are Unicode characters; values are single Mercedes character bytes.
+MERCEDES_CHARSET = {
+    # Extended byte slots. Replace empty keys with verified Unicode characters.
+    # Uncomment only after verification on IC TV; HU/QDX mappings are candidates.
+    # 0x80-0x8F
+    # '': 0x80,  # unknown
+    # '': 0x81,  # unknown
+    # '': 0x82,  # unknown
+    # '': 0x83,  # unknown
+    # '': 0x84,  # unknown
+    # '': 0x85,  # unknown
+    # '': 0x86,  # unknown
+    # '': 0x87,  # unknown
+    # '': 0x88,  # unknown
+    # '': 0x89,  # unknown
+     'Ñ': 0x8A,  # U+00D1;
+    # '': 0x8B,  # unknown
+    # '': 0x8C,  # unknown
+    # '': 0x8D,  # unknown
+    # '': 0x8E,  # unknown
+    # '': 0x8F,  # unknown
+    # 0x90-0x9F
+    # '': 0x90,  # unknown
+    # '': 0x91,  # unknown
+    # '': 0x92,  # unknown
+    # '': 0x93,  # unknown
+    # '': 0x94,  # unknown
+    # '': 0x95,  # unknown
+    # '': 0x96,  # unknown
+    # '': 0x97,  # unknown
+    # '': 0x98,  # unknown
+    # '': 0x99,  # unknown
+    # '': 0x9A,  # unknown
+    # '': 0x9B,  # unknown
+    # '': 0x9C,  # unknown
+    # '': 0x9D,  # unknown
+    # '': 0x9E,  # unknown
+    # '': 0x9F,  # unknown
+    # 0xA0-0xAF
+    # '': 0xA0,  # unknown
+    # '': 0xA1,  # unknown
+    # '': 0xA2,  # unknown
+    # '': 0xA3,  # unknown
+    # '': 0xA4,  # unknown
+    # '': 0xA5,  # unknown
+    # '': 0xA6,  # unknown
+    # '': 0xA7,  # unknown
+    # '': 0xA8,  # unknown
+    # '': 0xA9,  # unknown
+    # '': 0xAA,  # unknown
+    # '': 0xAB,  # unknown
+    # '': 0xAC,  # unknown
+    # '': 0xAD,  # unknown
+    # '': 0xAE,  # unknown
+    # '': 0xAF,  # unknown
+    # 0xB0-0xBF
+     '°': 0xB0,  # U+00B0;
+    # '': 0xB1,  # unknown
+    # '': 0xB2,  # unknown
+    # '': 0xB3,  # unknown
+    # '': 0xB4,  # unknown
+    # '': 0xB5,  # unknown
+    # '': 0xB6,  # unknown
+    # '': 0xB7,  # unknown
+    # '': 0xB8,  # unknown
+    # '': 0xB9,  # unknown
+    # '': 0xBA,  # unknown
+    # '': 0xBB,  # unknown
+    # '': 0xBC,  # unknown
+    # '': 0xBD,  # unknown
+    # '': 0xBE,  # unknown
+    # '': 0xBF,  # unknown
+    # 0xC0-0xCF
+     'Á': 0xC0,  # U+00C1;
+     'À': 0xC1,  # U+00C0;
+     'É': 0xC2,  # U+00C9;
+     'È': 0xC3,  # U+00C8;
+     'Í': 0xC4,  # U+00CD;
+     'Ì': 0xC5,  # U+00CC;
+     'Ó': 0xC6,  # U+00D3;
+     'Ò': 0xC7,  # U+00D2;
+     'Ú': 0xC8,  # U+00DA;
+     'Ù': 0xC9,  # U+00D9;
+    # '': 0xCA,  # unknown
+    # '': 0xCB,  # unknown
+    # '': 0xCC,  # unknown
+    # '': 0xCD,  # unknown
+    # '': 0xCE,  # unknown
+    # '': 0xCF,  # unknown
+    # 0xD0-0xDF
+     'Â': 0xD0,  # U+00C2;
+     'Ä': 0xD1,  # U+00C4;
+     'Ê': 0xD2,  # U+00CA;
+     'Ë': 0xD3,  # U+00CB;
+     'Î': 0xD4,  # U+00CE;
+     'Ï': 0xD5,  # U+00CF;
+     'Ô': 0xD6,  # U+00D4;
+     'Ö': 0xD7,  # U+00D6;
+     'Û': 0xD8,  # U+00DB;
+     'Ü': 0xD9,  # U+00DC;
+    # '': 0xDA,  # unknown
+    # '': 0xDB,  # unknown
+    # '': 0xDC,  # unknown
+    # '': 0xDD,  # unknown
+    # '': 0xDE,  # unknown
+    # '': 0xDF,  # unknown
+    # 0xE0-0xEF
+    # '': 0xE0,  # unknown
+    # '': 0xE1,  # unknown
+     'Æ': 0xE2,  # U+00C6;
+    # '': 0xE3,  # unknown
+    # '': 0xE4,  # unknown
+    # '': 0xE5,  # unknown
+    # '': 0xE6,  # unknown
+    # '': 0xE7,  # unknown
+    # '': 0xE8,  # unknown
+    # '': 0xE9,  # unknown
+    # '': 0xEA,  # unknown
+    # '': 0xEB,  # unknown
+    # '': 0xEC,  # unknown
+    # '': 0xED,  # unknown
+    # '': 0xEE,  # unknown
+    # '': 0xEF,  # unknown
+    # 0xF0-0xFF
+    # '': 0xF0,  # unknown
+    # '': 0xF1,  # unknown
+    # '': 0xF2,  # unknown
+    # '': 0xF3,  # unknown
+    # '': 0xF4,  # unknown
+    # '': 0xF5,  # unknown
+    # '': 0xF6,  # unknown
+    # '': 0xF7,  # unknown
+    # '': 0xF8,  # unknown
+    # '': 0xF9,  # unknown
+    # '': 0xFA,  # unknown
+    # '': 0xFB,  # unknown
+    # '': 0xFC,  # unknown
+    # '': 0xFD,  # unknown
+    # '': 0xFE,  # unknown
+    # '': 0xFF,  # unknown
+}
 
-def parse_and_process_can(clean_text: str):
-    """
-    Parses raw STM32 ACM string frames and routes them to specific decoders.
-    """
-    
-    # -------------------------------------------------------------------------
-    # 1. Decode ID 0x0448 (COMAND to NAVI settings)
-    # -------------------------------------------------------------------------
-    if "0448" in clean_text or "448" in clean_text:
-        # Match hexadecimal byte sequence following data markers
-        data_match = re.search(r'(?:DATA|Data):\s*([0-9a-fA-F ]+)', clean_text)
-        if data_match:
-            hex_values = data_match.group(1).split()
+PROTOCOL_LABELS = {'carplay': 'CARPLAY', 'androidauto': 'AND AUTO',
+                   'airplay': 'AIRPLAY'}
+SOURCE_LABELS = {'cd': 'CD', 'files': 'FILES', 'line': 'AUX',
+                 'dab': 'DAB', 'fm': 'FM', 'phone': 'PHONE'}
+
+
+def clean(value):
+    return value.strip() if isinstance(value, str) and value.strip() != '-' else ''
+
+
+def choose_text(state):
+    now = state.get('nowPlaying') or {}
+    sessions = state.get('sessions') or {}
+    protocol = sessions.get('active')
+    label = PROTOCOL_LABELS.get(protocol, '')
+    if now.get('playing') is True:
+        source = now.get('player')
+        source_label = (label or 'PHONE') if source == 'phone' else SOURCE_LABELS.get(source, '')
+        for candidate in (clean(now.get('title')), clean(now.get('app')), source_label):
+            if candidate:
+                return candidate
+    if protocol:
+        devices = [d for d in (state.get('devices') or [])
+                   if isinstance(d, dict) and d.get('status') == 'active'
+                   and d.get('protocol') == protocol]
+        # Do not guess which phone is selected when multiple candidates exist.
+        if len(devices) == 1:
+            name = clean(devices[0].get('name'))
+            if name:
+                return name
+        return label or 'PHONE'
+    return 'LIVI'
+
+
+def encode_cluster(text):
+    result = bytearray()
+    for char in unicodedata.normalize('NFC', text):
+        if char in MERCEDES_CHARSET:
+            code = MERCEDES_CHARSET[char]
+            if not isinstance(code, int) or not 0x20 <= code <= 0xFF or code == 0x7F:
+                raise ValueError(f'Invalid IC character code: {code!r}')
+            result.append(code)
+        elif 0x20 <= ord(char) <= 0x7E:
+            result.append(ord(char))
         else:
-            # Fallback: extract only the bytes that follow the 'HEX' keyword
-            hex_part = clean_text.split("HEX")[-1]
-            hex_values = re.findall(r'\b[0-9a-fA-F]{2}\b', hex_part)
+            fallback = unidecode(char)
+            result.extend(ord(c) for c in fallback if 0x20 <= ord(c) <= 0x7E)
+    return bytes(result).strip() or b'?'
 
-        # Validate structured payload size requirement (XX E4 00 01/02 requires 4 bytes)
-        if len(hex_values) >= 4:
-            try:
-                # Safely slice to prevent IndexError on shorter frames
-                rx_data = [int(b, 16) for b in hex_values[:min(8, len(hex_values))]]
-                
-                # Check for COMAND verification signature: rx_data[1] == 0xE4 and rx_data[2] == 0x00
-                if rx_data[1] == 0xE4 and rx_data[2] == 0x00:
-                    print(f" -> Matches COMAND NAVI Settings! Data: {[hex(x) for x in rx_data]}")
-                    
-                    livi_payload = {}
-                    
-                    # rx_data[3]: Reverse Gear state mapping
-                    revers_gear = rx_data[3]
-                    if revers_gear != 0xFF:
-                        if revers_gear == 0x01:
-                            livi_payload["reverse"] = False
-                            livi_payload["gear"] = "D"
-                        elif revers_gear == 0x02:
-                            livi_payload["reverse"] = True
-                            livi_payload["gear"] = "R"
-                            
-                    if livi_payload:
-                        print(f" -> Sending to LIVI: {livi_payload}")
-                        send_to_livi(livi_payload)
-                        
-            except (ValueError, IndexError) as e:
-                print(f"Error processing CAN bytes for ID 484: {e}")
 
-    # -------------------------------------------------------------------------
-    # 2. Decode ID 0x0264 (COMAND to TV settings)
-    # -------------------------------------------------------------------------
-    if "0464" in clean_text or "464" in clean_text:
-        # Match hexadecimal byte sequence following data markers
-        data_match = re.search(r'(?:DATA|Data):\s*([0-9a-fA-F ]+)', clean_text)
-        if data_match:
-            hex_values = data_match.group(1).split()
-        else:
-            # Fallback: extract only the bytes that follow the 'HEX' keyword
-            hex_part = clean_text.split("HEX")[-1]
-            hex_values = re.findall(r'\b[0-9a-fA-F]{2}\b', hex_part)
-
-        # Validate structured payload size requirement (Full TV payload requires 8 bytes)
-        if len(hex_values) >= 8:
-            try:
-                rx_data = [int(b, 16) for b in hex_values[:8]]
-                
-                # Check for COMAND verification signature: rx_data[1] == 0x24
-                if rx_data[1] == 0x24:
-                    print(f" -> Matches COMAND TV Settings! Data: {[hex(x) for x in rx_data]}")
-                    
-                    livi_payload = {}
-                    
-                    # rx_data[3]: Interior illumination brightness mapping (Dimmer)
-                    light_interior = rx_data[3]
-                    if light_interior != 0xFF:
-                        if light_interior == 0x00:
-                            livi_payload["dimmerPct"] = 0.0
-                        elif 0x0C <= light_interior <= 0x64:
-                            # 0x64 (Hex) matches exactly 100% (Dec)
-                            livi_payload["dimmerPct"] = float(light_interior)
-
-                    # rx_data[4]: Photocell Light Sensor mapping (Day/Night layout trigger)
-                    light_sensor = rx_data[4]
-                    if light_sensor != 0xFF:
-                        if light_sensor == 0x00:
-                            livi_payload["nightMode"] = False
-                            livi_payload["darkMode"] = False
-                            livi_payload["clusterNightMode"] = False
-                        elif light_sensor == 0x40:
-                            livi_payload["nightMode"] = True
-                            livi_payload["darkMode"] = True
-                            livi_payload["clusterNightMode"] = True
-                            
-                    if livi_payload:
-                        print(f" -> Sending to LIVI: {livi_payload}")
-                        send_to_livi(livi_payload)
-                        
-            except (ValueError, IndexError) as e:
-                print(f"Error processing CAN bytes for ID 464: {e}")
+def write_cluster(fd, payload):
+    payload = payload[:NUMBER_OF_CHARACTERS]
+    if payload:
+        try:
+            written = os.write(fd, payload)
+            if written != len(payload):
+                print('[COMAND] partial serial TX', flush=True)
+        except BlockingIOError:
+            print('[COMAND] serial TX would block, text skipped', flush=True)
 
 
 def main():
-    print(f"Watching: {JSON_FILE}")
-    print(f"Writing incoming data to: {OUTPUT_JSON_FILE}")
-    print(f"Serial: {SERIAL_PORT} (CDC ACM Raw Mode)")
+    media = MediaFeed()
+    publisher = VehiclePublisher()
+    threading.Thread(target=media.loop, daemon=True, name='livi-ipc').start()
+    threading.Thread(target=publisher.loop, daemon=True, name='vss-publish').start()
 
-    # Ensure volatile storage context paths exist inside runtime RAM file systems
-    os.makedirs(os.path.dirname(OUTPUT_JSON_FILE), exist_ok=True)
-
-    try:
-        fd = os.open(SERIAL_PORT, os.O_RDWR | os.O_NOCTTY)
-    except OSError as e:
-        print(f"Port opening error {SERIAL_PORT}: {e}")
-        return
-
+    fd = os.open(SERIAL_PORT, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     configure_serial(fd)
+    print(f'[COMAND] serial {SERIAL_PORT}', flush=True)
 
-    previous_song = None
-    scroll_text = ""
+    last_song = None
+    scroll_text = b''
     max_steps = 0
-    current_step = 0
-    last_action_time = 0
-    state = "IDLE"
-    input_buffer = b""
-
+    step = 0
+    next_action = 0.0
+    mode = 'IDLE'
+    serial_buffer = bytearray()
     try:
         while True:
-            current_time = time.time()
-            
-            # --- Stream incoming transmission frames from STM32 hardware controller ---
-            try:
-                incoming_bytes = os.read(fd, 256)
-                if incoming_bytes:
-                    input_buffer += incoming_bytes
-                    
-                    # Split byte sequence boundaries precisely to retain processing alignment
-                    while b"\n" in input_buffer or b"\r" in input_buffer:
-                        idx_n = input_buffer.find(b"\n")
-                        idx_r = input_buffer.find(b"\r")
-                        
-                        idx = min(idx_n, idx_r) if idx_n != -1 and idx_r != -1 else (idx_n if idx_n != -1 else idx_r)
-                        line_bytes = input_buffer[:idx]
-                        
-                        # Compensate cleanly for varied trailing CR/LF configurations
-                        skip = 1
-                        if idx + 1 < len(input_buffer):
-                            next_chars = input_buffer[idx:idx+2]
-                            if next_chars in (b"\r\n", b"\n\r"):
-                                skip = 2
-                                
-                        input_buffer = input_buffer[idx + skip:]
-                        clean_text = line_bytes.decode("ascii", errors="ignore").strip()
-                        
-                        # Process verified messages
-                        if clean_text.startswith("RX ID"):
-                            print(f"Received from Serial: {clean_text!r}")
-                            
-                            parse_and_process_can(clean_text)
-                            
-                            # Cache current state directly to local configuration JSON files
-                            with open(OUTPUT_JSON_FILE, "w", encoding="utf-8") as f:
-                                json.dump(
-                                    {"serial_data": clean_text, "timestamp": current_time}, 
-                                    f, 
-                                    ensure_ascii=False, 
-                                    indent=4
-                                )
-            except OSError:
-                pass
-
-            # --- Hardware cluster text streaming interface workflow engine ---
-            song = read_song_name()
-
-            # Track alternation or initialization execution routine
-            if song != previous_song:
-                ascii_song = to_ascii(song)
-                print(f"{song!r} -> {ascii_song!r}")
-                previous_song = song
-                current_step = 0
-
-                if len(ascii_song) > NUMBER_OF_CHARACTERS:
-                    scroll_text = ascii_song + "        " + ascii_song
-                    max_steps = len(ascii_song) + 8
-                    state = "PAUSE"
-                    last_action_time = current_time + PAUSE_START
-                    os.write(fd, scroll_text[:NUMBER_OF_CHARACTERS].encode("ascii"))
+            now = time.monotonic()
+            ready, _, _ = select.select([fd], [], [], 0.05)
+            if ready:
+                try:
+                    chunk = os.read(fd, 4096)
+                except BlockingIOError:
+                    chunk = b''
+                if chunk:
+                    serial_buffer.extend(chunk)
+                    while True:
+                        indexes = [i for i in (serial_buffer.find(b'\n'),
+                                               serial_buffer.find(b'\r')) if i >= 0]
+                        if not indexes:
+                            break
+                        idx = min(indexes)
+                        line = bytes(serial_buffer[:idx]).decode('ascii', 'replace').strip()
+                        del serial_buffer[:idx + 1]
+                        if not line:
+                            continue
+                        if line.startswith(('RX ID ', 'TX ID ')):
+                            print(f'[CAN] {line}', flush=True)
+                            if line.startswith('RX ID '):
+                                packet = parse_can(line)
+                                if packet:
+                                    publisher.publish(decode_vehicle(*packet))
+                    if len(serial_buffer) > 65536:
+                        print('[COMAND] serial line overflow', flush=True)
+                        serial_buffer.clear()
+            song = media.title()
+            if song != last_song:
+                encoded_song = encode_cluster(song)
+                last_song = song
+                step = 0
+                print(f'[IC] {song!r} -> {encoded_song!r}', flush=True)
+                if len(encoded_song) > NUMBER_OF_CHARACTERS:
+                    scroll_text = encoded_song + b' ' * NUMBER_OF_CHARACTERS + encoded_song
+                    max_steps = len(encoded_song) + NUMBER_OF_CHARACTERS
+                    mode = 'PAUSE'
+                    next_action = now + PAUSE_START
                 else:
-                    scroll_text = ascii_song
+                    scroll_text = encoded_song
                     max_steps = 0
-                    state = "IDLE"
-                    os.write(fd, scroll_text.encode("ascii"))
-
-            # Handle display timeout animations
-            elif state == "PAUSE":
-                if current_time >= last_action_time:
-                    state = "SCROLLING"
-                    last_action_time = current_time
-
-            elif state == "SCROLLING":
-                if current_time - last_action_time >= SCROLL_SPEED:
-                    current_step += 1
-                    frame = scroll_text[current_step : current_step + NUMBER_OF_CHARACTERS]
-                    os.write(fd, frame.encode("ascii"))
-                    last_action_time = current_time
-                    if current_step >= max_steps:
-                        state = "FINISHED"
-
-            time.sleep(0.05)
-
-    except KeyboardInterrupt:
-        print("\nThe script was stopped by the user.")
+                    mode = 'IDLE'
+                write_cluster(fd, scroll_text[:NUMBER_OF_CHARACTERS])
+            elif mode == 'PAUSE' and now >= next_action:
+                mode = 'SCROLLING'
+                step += 1
+                write_cluster(fd, scroll_text[step:step + NUMBER_OF_CHARACTERS])
+                next_action = now + SCROLL_SPEED
+            elif mode == 'SCROLLING' and now >= next_action:
+                step += 1
+                write_cluster(fd, scroll_text[step:step + NUMBER_OF_CHARACTERS])
+                next_action = now + SCROLL_SPEED
+                if step >= max_steps:
+                    mode = 'FINISHED'
     finally:
         os.close(fd)
 
-if __name__ == "__main__":
-    main()
+
+if __name__ == '__main__':
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
