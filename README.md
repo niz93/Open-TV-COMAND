@@ -266,7 +266,7 @@ been verified.
 
 | Vehicle platform | Version | OEM part numbers | Status |
 |---|---|---|---|
-| W220 / C215 | Early non-DX | `A2208200389`, `A2208204689` | Unknown |
+| W220 / C215 | Early non-DX | `A2208200389`, `A2208204689` | Potential |
 | W220 / C215 | DX | `A2208207126`, `A2208203489`, `A2208203789`, `A2208204089`, `A2208204889`, `A2208270442` | Verified |
 | W220 / C215 | USA | `A2208200489`, `A2208203589`, `A2208204189` | Unknown |
 
@@ -283,12 +283,12 @@ been verified.
 | Vehicle platform | OEM part numbers | Status |
 |---|---|---|
 | A3 8L | `8L0035192D`, `8L0035192F`, `8L0035192G` | Potential |
-| A4 B5 | `8D0035192D` | Unknown |
+| A4 B5 | `8D0035192D` | Potential |
 | A4 B5 | `8D0035192E`, `8D0035192G` | Potential |
 | A4 B6 | `8E0035192`, `8E0035192A`, `8E0035192B` | Potential — verify RNS-D hardware |
-| A6 C5 | `4B0035192A`, `4B0035192E` | Unknown |
+| A6 C5 | `4B0035192A`, `4B0035192E` | Potential |
 | A6 C5 | `4B0035192F`, `4B0035192H`, `4B0035192K`, `4B0035192L`, `4B0035192M` | Potential |
-| A8 D2 | `4D0035192C`, `4D0035192E` | Unknown |
+| A8 D2 | `4D0035192C`, `4D0035192E` | Potential |
 | A8 D2 | `4D0035192H`, `4D0035192M` | Potential |
 
 ### Volkswagen — RNS-MFD (MFD1)
@@ -296,20 +296,18 @@ been verified.
 | Vehicle platform | OEM part numbers | Status |
 |---|---|---|
 | Golf / Bora / Passat | `3B0035191D`, `3B0035191DX`, `3B0035191G` | Potential |
-| Golf / Bora / Passat | `3B0035191F` | Unknown |
-| Golf / Passat | `1J0035191` | Unknown — verify display type |
-| Sharan | `7M0035191` | Unknown — verify display type |
-| Lupo / Polo | `6N0035191` | Unknown — verify display type |
+| Golf / Bora / Passat | `3B0035191F` | Potential |
+| Sharan | `7M0035191` | Potential |
 | Transporter | `7H0035191` | Unknown — verify hardware |
 
 ### Other related head units
 
 | Manufacturer | Head unit | OEM part numbers | Status |
 |---|---|---|---|
-| Škoda | MFD | `1U0035191A`, `1U0035191AX` | Unknown |
+| Škoda | MFD | `1U0035191A`, `1U0035191AX` | Potential |
 | Škoda | MFD | `1U0035191B` | Potential |
-| SEAT | Navigation system | `7M7035191C`, `7M7035191CX` | Unknown |
-| Ford | TravelPilot MFD | Not yet identified | Unknown |
+
+
 
 > [!IMPORTANT]
 > COMAND 2.0, COMAND 2.5 and COMAND 2.0 MOPF are
