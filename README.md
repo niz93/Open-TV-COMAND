@@ -299,14 +299,7 @@ been verified.
 | Golf / Bora / Passat | `3B0035191F` | Potential |
 | Sharan | `7M0035191` | Potential |
 | Transporter | `7H0035191` | Unknown — verify hardware |
-
-### Other related head units
-
-| Manufacturer | Head unit | OEM part numbers | Status |
-|---|---|---|---|
-| Škoda | MFD | `1U0035191A`, `1U0035191AX` | Potential |
-| Škoda | MFD | `1U0035191B` | Potential |
-
+| Škoda | `1U0035191A`, `1U0035191AX`, `1U0035191B` | Potential |
 
 
 > [!IMPORTANT]
