@@ -246,16 +246,16 @@ been verified.
 
 | Vehicle platform | Region | OEM part numbers | Status |
 |---|---|---|---|
-| W163 | ECE | `A1638201489`, `A1638203689` | Potential |
-| W208 | ECE | `A2088203089`, `A2088203489`, `A2088203789`, `A2088204089`, `A2088204489` | Potential |
+| W163 | ECE | `A1638201489`, `A1638203689` | Verified |
+| W208 | ECE | `A2088203089`, `A2088203489`, `A2088203789`, `A2088204089`, `A2088204489` | Verified |
 | W208 | USA | `A2088203189`, `A2088203589`, `A2088203889` | Unknown |
-| W210 | ECE / UK | `A2108204889`, `A2108205189`, `A2108205489`, `A2108205689` | Potential |
+| W210 | ECE / UK | `A2108204889`, `A2108205189`, `A2108205489`, `A2108205689` | Verified |
 | W210 | USA | `A2108204989`, `A2108205289` | Unknown |
 | W210 | USA | `A2108205589` | Unknown — no factory TV support reported |
-| W203 / W209 | ECE | `A2038209189`, `A2038209689`, `A2038273642`, `A2038275242` | Potential |
+| W203 / W209 | ECE | `A2038209189`, `A2038209689`, `A2038273642`, `A2038275242` | Verified |
 | W203 / W209 | USA | `A2038209289`, `A2038273142`, `A2038273742`, `A2038275342` | Unknown |
 | W203 / W209 | Japan | `A2038209389`, `A2038272342`, `A2038275442` | Unknown |
-| W463 | ECE | `A4638201089`, `A4638201589`, `A4638201689` | Potential |
+| W463 | ECE | `A4638201089`, `A4638201589`, `A4638201689` | Verified |
 | W463 | USA | `A4638201889` | Unknown |
 | W463 | Japan | `A4638201789` | Unknown |
 | R230 | ECE | `A2308200589`, `A2308202589` | Potential |
@@ -267,14 +267,14 @@ been verified.
 | Vehicle platform | Version | OEM part numbers | Status |
 |---|---|---|---|
 | W220 / C215 | Early non-DX | `A2208200389`, `A2208204689` | Unknown |
-| W220 / C215 | DX | `A2208207126`, `A2208203489`, `A2208203789`, `A2208204089`, `A2208204889`, `A2208270442` | Potential |
+| W220 / C215 | DX | `A2208207126`, `A2208203489`, `A2208203789`, `A2208204089`, `A2208204889`, `A2208270442` | Verified |
 | W220 / C215 | USA | `A2208200489`, `A2208203589`, `A2208204189` | Unknown |
 
 ### Mercedes-Benz — COMAND 2.0 MOPF (16:9)
 
 | Vehicle platform | Version | OEM part numbers | Status |
 |---|---|---|---|
-| W220 / C215 | ECE | `A2208205889` | Potential |
+| W220 / C215 | ECE | `A2208205889` | Verified |
 | W220 / C215 | USA | `A2208205989` | Unknown — no TV button |
 | W220 / C215 | Without navigation | `A2208271442` | Unknown |
 
