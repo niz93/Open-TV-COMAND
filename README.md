@@ -285,7 +285,6 @@ been verified.
 | A3 8L | `8L0035192D`, `8L0035192F`, `8L0035192G` | Potential |
 | A4 B5 | `8D0035192D` | Potential |
 | A4 B5 | `8D0035192E`, `8D0035192G` | Potential |
-| A4 B6 | `8E0035192`, `8E0035192A`, `8E0035192B` | Potential — verify RNS-D hardware |
 | A6 C5 | `4B0035192A`, `4B0035192E` | Potential |
 | A6 C5 | `4B0035192F`, `4B0035192H`, `4B0035192K`, `4B0035192L`, `4B0035192M` | Potential |
 | A8 D2 | `4D0035192C`, `4D0035192E` | Potential |
