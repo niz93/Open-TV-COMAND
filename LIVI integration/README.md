@@ -46,28 +46,6 @@ The bridge also receives CAN frames from the STM32 and attempts to publish decod
 | [`IC_Charset_Test.py`](IC_Charset_Test.py) | Sends raw test bytes with their hexadecimal labels to the IC. |
 | [`flash_stm32.sh`](flash_stm32.sh) | Optional STM32 DFU flashing helper; flashes firmware and restarts the service. |
 
-## IC character encoding
-
-`COMAND_IC_charset.csv` records the results of the physical IC TV text-interface
-character scan, covering all 256 byte values. The recorded statuses are
-222 observed character slots, 33 placeholder slots (01–1F, 7F, FF),
-and one NUL terminator (00). Duplicate visible glyphs do not imply
-a one-to-one encoding.
-
-`LiviToSerial.py` loads this file from **the same directory as the Python
-script** at startup. Both files must be deployed together; a missing or
-malformed table causes startup to fail rather than silently sending wrong
-ASCII bytes. The table is authoritative for **IC text output only**;
-it must not be assumed to match TravelPilot DX NAV, MAP, or QDX data.
-
-Every character, including ordinary ASCII, passes through the IC mapping.
-Examples: `$` → `AB`, `¤` → `24`, `°` → `BB`, `º` → `B0`.
-Identical visible glyphs are encoded with the lowest byte (e.g.
-`H` → `48` instead of `E9`; `_` → `5F` instead of `7C`).
-Unsupported Unicode characters are transliterated where possible and
-encoded with the same table; unrepresentable characters become `?`.
-The 33 placeholder bytes and the NUL terminator are never used for text.
-
 ## Compatibility and requirements
 
 - A Mercedes COMAND 2.0/2.5 installation with a cluster that accepts the TV text messages. Not all vehicles and clusters support this feature.
@@ -86,15 +64,19 @@ These instructions assume that the service's existing paths, `/home/pi/LiviToSer
 sudo apt update
 sudo apt install python3-unidecode
 
-# From a local clone of this repository:
-cp 'LIVI integration/LiviToSerial.py' /home/pi/LiviToSerial.py
-cp 'LIVI integration/COMAND_IC_charset.csv' /home/pi/COMAND_IC_charset.csv
-sudo install -m 644 'LIVI integration/LiviToSerial.service' \
-  /etc/systemd/system/LiviToSerial.service
+wget -O /home/pi/LiviToSerial.py \
+  "https://raw.githubusercontent.com/niz93/Open-TV-COMAND/main/LIVI%20integration/LiviToSerial.py"
 
+wget -O /home/pi/COMAND_IC_charset.csv \
+  "https://raw.githubusercontent.com/niz93/Open-TV-COMAND/main/LIVI%20integration/COMAND_IC_charset.csv"
+
+sudo wget -O /etc/systemd/system/LiviToSerial.service \
+  "https://raw.githubusercontent.com/niz93/Open-TV-COMAND/main/LIVI%20integration/LiviToSerial.service"
+
+sudo usermod -aG dialout pi
 python3 -m py_compile /home/pi/LiviToSerial.py
-sudo systemctl daemon-reload
-sudo systemctl enable --now LiviToSerial.service
+sudo systemctl enable LiviToSerial.service
+sudo systemctl restart LiviToSerial.service
 sudo systemctl status LiviToSerial.service
 ```
 
@@ -146,16 +128,41 @@ When a different text value arrives, the script immediately sends its first eigh
 
 The phone's name is selected from the active devices whose projection protocol matches the current session. If the state is ambiguous, the protocol label is shown rather than guessing which phone is in use.
 
-## Extended characters / Mercedes IC charset
+## Mercedes IC character encoding
 
-The display path sends single bytes, not UTF-8. `LiviToSerial.py` uses Unicode normalization, then the editable `MERCEDES_CHARSET` dictionary. Standard printable ASCII passes through unchanged. Characters not in the dictionary are transliterated where possible.
+The complete Mercedes instrument cluster (IC) character set was experimentally determined by sending all 256 byte values through the COMAND TV text interface and observing the displayed characters.
 
-```python
-MERCEDES_CHARSET = {
-    # Example mapping — enable only after confirming the glyph on your IC:
-     'Ä': 0xD1,
-}
-```
+The results are available in [`COMAND_IC_charset.csv`](COMAND_IC_charset.csv):
+
+- 256 tested byte values (`0x00–0xFF`).
+- 222 character positions representing 220 unique glyphs.
+- 33 placeholder positions (`0x01–0x1F`, `0x7F`, `0xFF`).
+- `0x00` is the string terminator.
+
+The character set includes uppercase and lowercase Latin letters, accented characters, currency symbols, mathematical symbols and directional arrows.
+
+Although most standard ASCII characters retain their original byte values, some differ:
+
+| HEX | Standard ASCII | Mercedes IC |
+| --- | --- | --- |
+| `0x24` | $ | ¤ |
+| `0x5E` | ^ | − |
+| `0x60` | `&#96;` | ‖ |
+| `0x7C` | &#124; | _ |
+| `0x7E` | ~ | ¯ |
+| `0xAB` | — | $ |
+| `0xB0` | — | º |
+| `0xBB` | — | ° |
+
+`LiviToSerial.py` automatically loads the character table and converts Unicode text into the corresponding Mercedes IC byte values before transmission.
+
+Supported characters are preserved without transliteration. Unsupported characters are transliterated using Unidecode where possible; characters that cannot be represented are replaced with `?`.
+
+Text scrolling operates on encoded bytes rather than UTF-8 characters, ensuring compatibility with the eight-character instrument cluster text field.
+
+The CSV file must be located in the same directory as `LiviToSerial.py`.
+
+The character table describes the Mercedes IC text interface and should not be assumed to be identical to the character encoding used in TravelPilot DX navigation data.
 
 
 ### Scan the IC character table
@@ -170,6 +177,8 @@ ASCII hex | spaces/brackets | one raw test byte
 For example, the transmitted byte sequence for code `0x80` is `38 30 20 5B 20 80 20 5D`. The hexadecimal label remains plain ASCII so that it can be read on a video recording even when the tested byte renders as an unexpected glyph.
 
 **Stop the normal service first: two processes must not write to the same USB CDC port simultaneously.**
+
+
 
 ```bash
 sudo systemctl stop LiviToSerial.service
