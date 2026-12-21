@@ -42,8 +42,31 @@ The bridge also receives CAN frames from the STM32 and attempts to publish decod
 | --- | --- |
 | [`LiviToSerial.py`](LiviToSerial.py) | LIVI IPC, media display, serial/CAN reception and vehicle-signal publishing. |
 | [`LiviToSerial.service`](LiviToSerial.service) | Example systemd service for a Raspberry Pi user named `pi`. |
+| [`COMAND_IC_charset.csv`](COMAND_IC_charset.csv) | Complete 256-byte IC display character table (HEX, glyph, Unicode, status and evidence notes); required by `LiviToSerial.py`. |
 | [`IC_Charset_Test.py`](IC_Charset_Test.py) | Sends raw test bytes with their hexadecimal labels to the IC. |
 | [`flash_stm32.sh`](flash_stm32.sh) | Optional STM32 DFU flashing helper; flashes firmware and restarts the service. |
+
+## IC character encoding
+
+`COMAND_IC_charset.csv` records the results of the physical IC TV text-interface
+character scan, covering all 256 byte values. The recorded statuses are
+222 observed character slots, 33 placeholder slots (01–1F, 7F, FF),
+and one NUL terminator (00). Duplicate visible glyphs do not imply
+a one-to-one encoding.
+
+`LiviToSerial.py` loads this file from **the same directory as the Python
+script** at startup. Both files must be deployed together; a missing or
+malformed table causes startup to fail rather than silently sending wrong
+ASCII bytes. The table is authoritative for **IC text output only**;
+it must not be assumed to match TravelPilot DX NAV, MAP, or QDX data.
+
+Every character, including ordinary ASCII, passes through the IC mapping.
+Examples: `$` → `AB`, `¤` → `24`, `°` → `BB`, `º` → `B0`.
+Identical visible glyphs are encoded with the lowest byte (e.g.
+`H` → `48` instead of `E9`; `_` → `5F` instead of `7C`).
+Unsupported Unicode characters are transliterated where possible and
+encoded with the same table; unrepresentable characters become `?`.
+The 33 placeholder bytes and the NUL terminator are never used for text.
 
 ## Compatibility and requirements
 
@@ -65,6 +88,7 @@ sudo apt install python3-unidecode
 
 # From a local clone of this repository:
 cp 'LIVI integration/LiviToSerial.py' /home/pi/LiviToSerial.py
+cp 'LIVI integration/COMAND_IC_charset.csv' /home/pi/COMAND_IC_charset.csv
 sudo install -m 644 'LIVI integration/LiviToSerial.service' \
   /etc/systemd/system/LiviToSerial.service
 

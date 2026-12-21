@@ -6,6 +6,7 @@ LIVI: read nowPlaying from its versioned Unix core socket; publish VSS
 signals through the official `livi-core api publish` CLI (no LIVI patch).
 """
 
+import csv
 import glob
 import json
 import os
@@ -268,148 +269,39 @@ def configure_serial(fd):
     termios.tcsetattr(fd, termios.TCSANOW, attrs)
 
 
-# Add only characters verified on the IC TV text interface.
-# Keys are Unicode characters; values are single Mercedes character bytes.
-MERCEDES_CHARSET = {
-    # Extended byte slots. Replace empty keys with verified Unicode characters.
-    # Uncomment only after verification on IC TV; HU/QDX mappings are candidates.
-    # 0x80-0x8F
-    # '': 0x80,  # unknown
-    # '': 0x81,  # unknown
-    # '': 0x82,  # unknown
-    # '': 0x83,  # unknown
-    # '': 0x84,  # unknown
-    # '': 0x85,  # unknown
-    # '': 0x86,  # unknown
-    # '': 0x87,  # unknown
-    # '': 0x88,  # unknown
-    # '': 0x89,  # unknown
-     'Ñ': 0x8A,  # U+00D1;
-    # '': 0x8B,  # unknown
-    # '': 0x8C,  # unknown
-    # '': 0x8D,  # unknown
-    # '': 0x8E,  # unknown
-    # '': 0x8F,  # unknown
-    # 0x90-0x9F
-    # '': 0x90,  # unknown
-    # '': 0x91,  # unknown
-    # '': 0x92,  # unknown
-    # '': 0x93,  # unknown
-    # '': 0x94,  # unknown
-    # '': 0x95,  # unknown
-    # '': 0x96,  # unknown
-    # '': 0x97,  # unknown
-    # '': 0x98,  # unknown
-    # '': 0x99,  # unknown
-    # '': 0x9A,  # unknown
-    # '': 0x9B,  # unknown
-    # '': 0x9C,  # unknown
-    # '': 0x9D,  # unknown
-    # '': 0x9E,  # unknown
-    # '': 0x9F,  # unknown
-    # 0xA0-0xAF
-    # '': 0xA0,  # unknown
-    # '': 0xA1,  # unknown
-    # '': 0xA2,  # unknown
-    # '': 0xA3,  # unknown
-    # '': 0xA4,  # unknown
-    # '': 0xA5,  # unknown
-    # '': 0xA6,  # unknown
-    # '': 0xA7,  # unknown
-    # '': 0xA8,  # unknown
-    # '': 0xA9,  # unknown
-    # '': 0xAA,  # unknown
-    # '': 0xAB,  # unknown
-    # '': 0xAC,  # unknown
-    # '': 0xAD,  # unknown
-    # '': 0xAE,  # unknown
-    # '': 0xAF,  # unknown
-    # 0xB0-0xBF
-     '°': 0xB0,  # U+00B0;
-    # '': 0xB1,  # unknown
-    # '': 0xB2,  # unknown
-    # '': 0xB3,  # unknown
-    # '': 0xB4,  # unknown
-    # '': 0xB5,  # unknown
-    # '': 0xB6,  # unknown
-    # '': 0xB7,  # unknown
-    # '': 0xB8,  # unknown
-    # '': 0xB9,  # unknown
-    # '': 0xBA,  # unknown
-    # '': 0xBB,  # unknown
-    # '': 0xBC,  # unknown
-    # '': 0xBD,  # unknown
-    # '': 0xBE,  # unknown
-    # '': 0xBF,  # unknown
-    # 0xC0-0xCF
-     'Á': 0xC0,  # U+00C1;
-     'À': 0xC1,  # U+00C0;
-     'É': 0xC2,  # U+00C9;
-     'È': 0xC3,  # U+00C8;
-     'Í': 0xC4,  # U+00CD;
-     'Ì': 0xC5,  # U+00CC;
-     'Ó': 0xC6,  # U+00D3;
-     'Ò': 0xC7,  # U+00D2;
-     'Ú': 0xC8,  # U+00DA;
-     'Ù': 0xC9,  # U+00D9;
-    # '': 0xCA,  # unknown
-    # '': 0xCB,  # unknown
-    # '': 0xCC,  # unknown
-    # '': 0xCD,  # unknown
-    # '': 0xCE,  # unknown
-    # '': 0xCF,  # unknown
-    # 0xD0-0xDF
-     'Â': 0xD0,  # U+00C2;
-     'Ä': 0xD1,  # U+00C4;
-     'Ê': 0xD2,  # U+00CA;
-     'Ë': 0xD3,  # U+00CB;
-     'Î': 0xD4,  # U+00CE;
-     'Ï': 0xD5,  # U+00CF;
-     'Ô': 0xD6,  # U+00D4;
-     'Ö': 0xD7,  # U+00D6;
-     'Û': 0xD8,  # U+00DB;
-     'Ü': 0xD9,  # U+00DC;
-    # '': 0xDA,  # unknown
-    # '': 0xDB,  # unknown
-    # '': 0xDC,  # unknown
-    # '': 0xDD,  # unknown
-    # '': 0xDE,  # unknown
-    # '': 0xDF,  # unknown
-    # 0xE0-0xEF
-    # '': 0xE0,  # unknown
-    # '': 0xE1,  # unknown
-     'Æ': 0xE2,  # U+00C6;
-    # '': 0xE3,  # unknown
-    # '': 0xE4,  # unknown
-    # '': 0xE5,  # unknown
-    # '': 0xE6,  # unknown
-    # '': 0xE7,  # unknown
-    # '': 0xE8,  # unknown
-    # '': 0xE9,  # unknown
-    # '': 0xEA,  # unknown
-    # '': 0xEB,  # unknown
-    # '': 0xEC,  # unknown
-    # '': 0xED,  # unknown
-    # '': 0xEE,  # unknown
-    # '': 0xEF,  # unknown
-    # 0xF0-0xFF
-    # '': 0xF0,  # unknown
-    # '': 0xF1,  # unknown
-    # '': 0xF2,  # unknown
-    # '': 0xF3,  # unknown
-    # '': 0xF4,  # unknown
-    # '': 0xF5,  # unknown
-    # '': 0xF6,  # unknown
-    # '': 0xF7,  # unknown
-    # '': 0xF8,  # unknown
-    # '': 0xF9,  # unknown
-    # '': 0xFA,  # unknown
-    # '': 0xFB,  # unknown
-    # '': 0xFC,  # unknown
-    # '': 0xFD,  # unknown
-    # '': 0xFE,  # unknown
-    # '': 0xFF,  # unknown
-}
+# Authoritative IC byte-to-glyph table, recorded from the physical IC display.
+# Duplicate glyphs use their lowest byte as the canonical encoder value:
+# e.g. H -> 0x48 (also shown by 0xE9), _ -> 0x5F (also 0x7C).
+def load_ic_charset():
+    table = Path(__file__).with_name('COMAND_IC_charset.csv')
+    mapping = {}
+    with table.open('r', encoding='utf-8-sig', newline='') as source:
+        rows = list(csv.DictReader(source))
+    if len(rows) != 256:
+        raise ValueError(f'IC charset requires 256 entries: {table}')
+    for byte, row in enumerate(rows):
+        if row['hex'] != f'{byte:02X}' or int(row['byte']) != byte:
+            raise ValueError(f'Invalid IC charset row at byte {byte:02X}')
+        status = row['status']
+        glyph = row['glyph']
+        if status == 'observed':
+            if len(glyph) != 1 or row['unicode'] != f'U+{ord(glyph):04X}':
+                raise ValueError(f'Invalid Unicode glyph at IC byte {byte:02X}')
+            mapping.setdefault(glyph, byte)
+        elif status == 'terminator':
+            if byte != 0 or glyph:
+                raise ValueError('Only 00 can be the NUL terminator')
+        elif status == 'placeholder':
+            if glyph != '□' or byte not in (*range(1, 0x20), 0x7F, 0xFF):
+                raise ValueError(f'Unexpected IC placeholder at {byte:02X}')
+        else:
+            raise ValueError(f'Invalid IC charset status: {status!r}')
+    if '?' not in mapping or ' ' not in mapping:
+        raise ValueError('Missing mandatory IC fallback characters')
+    return mapping
+
+
+MERCEDES_CHARSET = load_ic_charset()
 
 PROTOCOL_LABELS = {'carplay': 'CARPLAY', 'androidauto': 'AND AUTO',
                    'airplay': 'AIRPLAY'}
@@ -446,19 +338,19 @@ def choose_text(state):
 
 
 def encode_cluster(text):
+    # Every printable character (including ASCII) must pass through the IC
+    # mapping. Raw ASCII bytes are NOT safe: $ is 0xAB, not 0x24.
     result = bytearray()
     for char in unicodedata.normalize('NFC', text):
-        if char in MERCEDES_CHARSET:
-            code = MERCEDES_CHARSET[char]
-            if not isinstance(code, int) or not 0x20 <= code <= 0xFF or code == 0x7F:
-                raise ValueError(f'Invalid IC character code: {code!r}')
+        code = MERCEDES_CHARSET.get(char)
+        if code is not None:
             result.append(code)
-        elif 0x20 <= ord(char) <= 0x7E:
-            result.append(ord(char))
-        else:
-            fallback = unidecode(char)
-            result.extend(ord(c) for c in fallback if 0x20 <= ord(c) <= 0x7E)
-    return bytes(result).strip() or b'?'
+            continue
+        # Transliteration is only for characters absent from the IC table.
+        # Its output must use the same charset mapping, not raw ASCII.
+        for plain in unidecode(char) or '?':
+            result.append(MERCEDES_CHARSET.get(plain, MERCEDES_CHARSET['?']))
+    return bytes(result).strip() or bytes([MERCEDES_CHARSET['?']])
 
 
 def write_cluster(fd, payload):
