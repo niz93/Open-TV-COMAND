@@ -149,8 +149,8 @@ For Raspberry Pi, you can multiply the frequency by pixels, [read more](https://
 ```
 sudo mkdir -p /lib/firmware/edid
 
-sudo wget -O /lib/firmware/edid/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid \
-https://raw.githubusercontent.com/niz93/Open-TV-COMAND/main/EDID/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid
+sudo wget -O /lib/firmware/edid/Mercedes_COMAND2_LQ5AW136_320_234_four_detailed_mode.edid \
+https://raw.githubusercontent.com/niz93/Open-TV-COMAND/main/EDID/Mercedes_COMAND2_LQ5AW136_320_234_four_detailed_mode.edid
 ```
   
 
@@ -160,7 +160,7 @@ https://raw.githubusercontent.com/niz93/Open-TV-COMAND/main/EDID/Mercedes_COMAND
 
 Append the following parameter to the existing line:
 	
-`drm.edid_firmware=HDMI-A-1:edid/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid,HDMI-A-2:edid/Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid`
+`drm.edid_firmware=HDMI-A-1:edid/Mercedes_COMAND2_LQ5AW136_320_234_four_detailed_mode.edid,HDMI-A-2:edid/Mercedes_COMAND2_LQ5AW136_320_234_four_detailed_mode.edid`
 
   
 ```
@@ -189,7 +189,7 @@ sudo reboot
 
 The two existing cropped-profile filenames are retained for compatibility. All four single-mode profiles are derived from the verified combined EDID and retain its color data and white transfer curve. The individual files have not yet been tested on hardware.
 
-`Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid`
+`Mercedes_COMAND2_LQ5AW136_320_234_four_detailed_mode.edid`
 
 The combined EDID exposes all four modes simultaneously. For real use with COMAND, it is recommended to use 118x230p. The largest mode (640x468i) is preferred to avoid the mode-size limit observed on the tested LIVI-patched VC4 driver. Interlaced modes use base EDID detailed timing descriptors; progressive modes use DisplayID Type 1 timings. The measured color data and 51-point white transfer curve are retained.
 
