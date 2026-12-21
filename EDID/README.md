@@ -180,32 +180,45 @@ sudo reboot
 
 ## Profiles
 
-| File | Display | Native timing | On the wire (with path) |
-|------|---------|---------------|-------------|
-| `Mercedes_COMAND2_LQ5AW136_320_230p_60Hz.bin` | Mercedes COMAND 2, Sharp LQ5AW136 | 320x230p 60Hz @ 6.30 MHz | 4x to 25.2 MHz |
-| `Mercedes_COMAND2_LQ5AW136_640_460i_30Hz.bin` | Mercedes COMAND 2, Sharp LQ5AW136 | 640x460i 30Hz @ 12.71 MHz| 2x to 25.42 MHz |
+| Single-mode file | Actual mode | Pixel clock |
+|---|---|---:|
+| `Mercedes_COMAND2_LQ5AW136_320_230p_60Hz.edid` | 318x230p @ 59.109 Hz | 6.10 MHz |
+| `Mercedes_COMAND2_LQ5AW136_320_234p_60Hz.edid` | 320x234p @ 59.109 Hz | 6.10 MHz |
+| `Mercedes_COMAND2_LQ5AW136_640_460i_30Hz.edid` | 636x460i @ 29.497 frames/s (58.994 fields/s) | 12.20 MHz |
+| `Mercedes_COMAND2_LQ5AW136_640_468i_30Hz.edid` | 640x468i @ 29.497 frames/s (58.994 fields/s) | 12.20 MHz |
 
+The two existing cropped-profile filenames are retained for compatibility. All four single-mode profiles are derived from the verified combined EDID and retain its color data and white transfer curve. The individual files have not yet been tested on hardware.
 
 `Mercedes_COMAND2_LQ5AW136_four_detailed_mode.edid`
 
-|Detailed mode	 	|#1 318×230p|#2 320×234p|#3 636×460i|#4 640×468i|
-|----------------	|--------	|--------	|--------	|--------	|
-|Visible image area	|frame		|full 		|frame		|full		|
-|Pixel Clock, MHz	|6,10	 	|6,10	   	|12,20	   	|12,20		|
-|Hactive		 	|318	 	|320	  	|636	   	|640		|
-|HFP			 	|10		 	|9	  		|20	   		|18			|
-|HSync			 	|29		 	|29	  		|58	   		|58			|
-|HBP			 	|43		 	|42	  		|86	   		|84			|
-|Htotal			 	|400	 	|400	  	|800	   	|800		|
-|Vactive		 	|230	 	|234	  	|460	   	|468		|
-|VFP			 	|6			|4		  	|12	   		|8			|
-|VSync			 	|1	 	 	|1		  	|2	   		|2			|
-|VBP			 	|21		 	|19	  		|43	   		|39			|
-|Vtotal			 	|258	 	|258	  	|517	   	|517		|
-|HSync, Hz		 	|15250	 	|15250	  	|15250   	|15250		|
-|Frame frequency, Hz|59,1085 	|59,1085 	|29,4971 	|29,4971	|
-|Field frequency, Hz|—		 	|—		 	|58,9942	|58,9942	|
-|Polarity H/V		|−/−	 	|−/−	  	|−/−	   	|−/−		|
+The combined EDID exposes all four modes simultaneously. For real use with COMAND, it is recommended to use 118x230p. The largest mode (640x468i) is preferred to avoid the mode-size limit observed on the tested LIVI-patched VC4 driver. Interlaced modes use base EDID detailed timing descriptors; progressive modes use DisplayID Type 1 timings. The measured color data and 51-point white transfer curve are retained.
+
+| Parameter | #1 640x468i (preferred) | #2 636x460i | #3 320x234p | #4 318x230p |
+|---|---:|---:|---:|---:|
+| Visible image area | full | cropped | full | cropped |
+| Pixel clock, MHz | 12.20 | 12.20 | 6.10 | 6.10 |
+| Hactive | 640 | 636 | 320 | 318 |
+| HFP | 18 | 20 | 9 | 10 |
+| HSync | 58 | 58 | 29 | 29 |
+| HBP | 84 | 86 | 42 | 43 |
+| Htotal | 800 | 800 | 400 | 400 |
+| Vactive | 468 | 460 | 234 | 230 |
+| VFP | 8 | 12 | 4 | 6 |
+| VSync | 2 | 2 | 1 | 1 |
+| VBP | 39 | 43 | 19 | 21 |
+| Vtotal | 517 | 517 | 258 | 258 |
+| HSync, Hz | 15250 | 15250 | 15250 | 15250 |
+| Frame frequency, Hz | 29.4971 | 29.4971 | 59.1085 | 59.1085 |
+| Field frequency, Hz | 58.9942 | 58.9942 | - | - |
+| Polarity H/V | -/- | -/- | -/- | -/- |
+
+
+To list the available modes:
+
+```bash
+modetest -M vc4 -c
+cat /sys/class/drm/card*-HDMI-A-1/modes
+```
 
 ## Color correction
 
