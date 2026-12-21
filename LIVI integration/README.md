@@ -147,7 +147,7 @@ Although most standard ASCII characters retain their original byte values, some 
 | --- | --- | --- |
 | `0x24` | $ | ¤ |
 | `0x5E` | ^ | − |
-| `0x60` | `&#96;` | ‖ |
+| `0x60` | &#96; | ‖ |
 | `0x7C` | &#124; | _ |
 | `0x7E` | ~ | ¯ |
 | `0xAB` | — | $ |
