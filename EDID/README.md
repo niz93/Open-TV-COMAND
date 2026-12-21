@@ -220,6 +220,26 @@ modetest -M vc4 -c
 cat /sys/class/drm/card*-HDMI-A-1/modes
 ```
 
+## Pixel alignment test
+
+`comand-display-test.py` generates a pixel alignment chart and displays it directly through Linux DRM/KMS using libdrm and a dumb framebuffer. It discovers connected displays and available modes dynamically. No LIVI dependency or service management is built in.
+
+```bash
+sudo apt install python3-pil libdrm2
+sudo python3 comand-display-test.py
+```
+
+Select a display and video mode interactively. Stop any application holding DRM master manually before testing (for example, LIVI). Press Ctrl+C to exit; the script attempts to restore the previous CRTC mode and framebuffer.
+
+```bash
+python3 comand-display-test.py --list-modes
+sudo python3 comand-display-test.py --connector HDMI-A-1 --mode 318x230
+sudo python3 comand-display-test.py --mode 640x468i --step 2
+python3 comand-display-test.py --size 800x480 --png test.png
+```
+
+Requires a DRM driver supporting legacy modesetting and dumb buffers. Mode enumeration and offline PNG generation were verified on Raspberry Pi 5
+
 ## Color correction
 
 This display has poor shadow detail reproduction, which leads to significant color distortions. Simple gamma correction does not solve the problem: restoring shadow tones results in distortions of 	midtones and highlights.
