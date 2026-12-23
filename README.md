@@ -131,7 +131,7 @@ sudo apt-get install dfu-util
 Download and make executable `flash_stm32.sh`
 
 ```
-sudo wget -O "/home/pi/Open TV COMAND.bin" https://github.com/niz93/Open-TV-COMAND/releases/latest/download/Open.TV.COMAND.over.CANable.bin
+sudo wget -O "/home/pi/flash_stm32.sh" https://raw.githubusercontent.com/niz93/Open-TV-COMAND/refs/heads/main/LIVI%20integration/flash_stm32.sh
 sudo chmod +x  ./flash_stm32.sh
 ```
 
